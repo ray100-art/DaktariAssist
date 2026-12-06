@@ -14,5 +14,7 @@ services:
         value: llama-3.3-70b-versatile
       - key: RATE_LIMIT_PER_MINUTE
         value: "10"
+      - key: CLIENT_IP_HEADER
+        value: True-Client-IP  # set by Render's edge; used for per-client rate limits
       - key: FORWARD_HEADERS_STRATEGY
-        value: native        # Render is a proxy: use X-Forwarded-For for rate limits
+        value: native        # Render is a proxy: trust X-Forwarded-Proto for HTTPS detection

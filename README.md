@@ -132,6 +132,7 @@ Run the tests (no API key needed; the AI client is mocked):
 | `RATE_LIMIT_PER_MINUTE` | `10` | AI requests per client IP per minute |
 | `DAKTARI_ALLOWED_ORIGINS` | none | Comma-separated origins allowed to call the API cross-site |
 | `FORWARD_HEADERS_STRATEGY` | `none` | Set to `native` behind a proxy (Render, Nginx) |
+| `CLIENT_IP_HEADER` | none | Header with the real client IP from a trusted proxy (`True-Client-IP` on Render). Leave empty when not behind one. |
 | `PORT` | `8080` | HTTP port |
 
 ## Deploying

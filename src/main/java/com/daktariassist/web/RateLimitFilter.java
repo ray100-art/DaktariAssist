@@ -18,8 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Limits AI requests per client IP (fixed one-minute window) so a public deployment
- * cannot exhaust the API key. Behind a proxy, enable server.forward-headers-strategy
- * so getRemoteAddr() is the real client address.
+ * cannot exhaust the API key. Behind a proxy that rotates its own addresses (Render's
+ * Cloudflare edge), set daktari.client-ip-header to the header the proxy fills in.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
@@ -29,17 +29,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final int MAX_TRACKED_CLIENTS = 50_000;
 
     private final int limit;
+    private final String clientIpHeader;
     private final Clock clock;
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
 
     @Autowired
     public RateLimitFilter(AppProperties props) {
-        this(props.requestsPerMinute(), Clock.systemUTC());
+        this(props.requestsPerMinute(), props.clientIpHeader(), Clock.systemUTC());
     }
 
-    RateLimitFilter(int limit, Clock clock) {
+    RateLimitFilter(int limit, String clientIpHeader, Clock clock) {
         this.limit = limit;
+        this.clientIpHeader = clientIpHeader == null ? "" : clientIpHeader;
         this.clock = clock;
+    }
+
+    /** The trusted proxy's client-IP header when configured and present, else the connection address. */
+    String clientKey(HttpServletRequest request) {
+        if (!clientIpHeader.isEmpty()) {
+            String value = request.getHeader(clientIpHeader);
+            if (value != null && !value.isBlank()) {
+                String first = value.split(",", 2)[0].strip();
+                if (!first.isEmpty() && first.length() <= 64) return first;
+            }
+        }
+        return request.getRemoteAddr();
     }
 
     private static final class Window {
@@ -61,7 +75,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (windows.size() > MAX_TRACKED_CLIENTS) {
             windows.values().removeIf(w -> now - w.start >= WINDOW_MS);
         }
-        Window w = windows.computeIfAbsent(request.getRemoteAddr(), k -> new Window());
+        Window w = windows.computeIfAbsent(clientKey(request), k -> new Window());
         long retryAfterMs;
         synchronized (w) {
             if (now - w.start >= WINDOW_MS) {
