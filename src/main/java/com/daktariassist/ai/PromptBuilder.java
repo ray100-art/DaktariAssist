@@ -61,7 +61,9 @@ public class PromptBuilder {
             - amber: the proposed diagnosis is possible, but other conditions should be ruled out.
             - green: the proposed diagnosis fits the picture well and no more dangerous condition is
               suggested.
-            The title and description must agree with the rating.
+            The title and description must agree with the rating: if your description says a more
+            serious condition is likely or must be ruled out first (for example acute coronary
+            syndrome in a patient labelled "gastritis"), the rating MUST be red, not amber.
             """;
 
     public static final String FOLLOWUP_SYSTEM_PROMPT = """

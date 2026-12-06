@@ -6,8 +6,9 @@ DaktariAssist is decision support for doctors and clinical officers in Kenya. A 
 enters a patient's presentation, observations and proposed diagnosis. DaktariAssist answers
 in two layers:
 
-1. **Rule-based safety checks**, calculated by fixed, tested code: NEWS2, qSOFA and red-flag
-   alerts. These work even when the AI is offline.
+1. **Rule-based safety checks**, calculated by fixed, tested code: NEWS2 and qSOFA for adults,
+   MEOWS and omqSOFA in pregnancy, WHO IMCI danger signs for children, and red-flag alerts.
+   These work even when the AI is offline.
 2. **An AI second opinion** that reviews the proposed diagnosis the way a supportive colleague
    would: *"the picture may also be consistent with…"*, with Kenya's disease burden in mind.
 
@@ -20,31 +21,47 @@ It does not replace the clinician.
   breakdown, risk band and recommended response. A partial set of observations still reports
   a band when the score is already medium or high, so a missing value never hides danger.
 - **qSOFA** (Sepsis-3): RR ≥ 22, systolic BP ≤ 100, altered mentation.
-- **Red-flag alerts:** hypoxaemia, shock, hypertensive emergency, raised BP in pregnancy
-  (pre-eclampsia), extreme temperature, heart and breathing rates, altered consciousness,
-  fever with neck stiffness (meningitis), fever in pregnancy or sickle cell disease, fever with
-  jaundice, and a positive WHO four-symptom TB screen in people living with HIV.
-- **Children:** NEWS2 is not used under 16. Fast breathing is flagged with WHO IMCI
-  age thresholds instead.
+- **Pregnancy and the six weeks after birth:** NEWS2 is not validated there, so the
+  **MEOWS** obstetric chart is used instead (one red or two yellow parameters trigger an
+  urgent review), with the obstetrically modified **omqSOFA** (RR ≥ 25, SBP ≤ 90, altered
+  mentation). Pregnant teenagers get the chart too.
+- **Children under five:** the WHO IMCI general danger signs (unable to drink or breastfeed,
+  vomits everything, convulsions, lethargic or unconscious), chest indrawing, stridor, and
+  fast breathing by age.
+- **Measurements:** hypo- and hyperglycaemia from blood glucose; severe and moderate acute
+  malnutrition from MUAC (6–59 months) and maternal undernutrition (MUAC < 23 cm).
+- **Red-flag alerts:** hypoxaemia, shock, raised BP in pregnancy (pre-eclampsia), convulsions or
+  bleeding in pregnancy, fever after childbirth, extreme temperature, heart and breathing rates,
+  altered consciousness, fever with neck stiffness (meningitis), fever in sickle cell disease,
+  fever with jaundice, and a positive WHO four-symptom TB screen in people living with HIV.
 
 **AI second opinion**
 - Consistency rating (green / amber / red) for the proposed diagnosis, with the reason.
 - Red flags, two or three differentials with reasons, three to five tests commonly available
-  in Kenya, next steps (never drug doses), and one question to ask the patient.
+  in Kenya, next steps, and one question to ask the patient.
+- **No doses, ever.** The prompt forbids them, and a server-side guard replaces any dose the
+  model still writes with a pointer to the Kenya MoH guideline. It also strips Markdown.
+- **Evaluated** against 20 realistic Kenyan cases (see [`eval/`](eval)).
 - An answer to the clinician's own question, if one was asked.
 - **Follow-up chat** about the same patient, with the conversation kept as context.
 
 **Interface**
 - Accessible form: labelled fields, keyboard-friendly symptom and history chips, inline
   validation that mirrors the server's rules, and clear error messages.
-- Five sample cases (malaria, meningitis, TB/HIV, pre-eclampsia, child pneumonia).
+- Six sample cases (malaria, meningitis, TB/HIV, pre-eclampsia, child pneumonia, postpartum sepsis),
+  and the last five cases of this browser tab.
 - Copy a plain-text summary for the notes, or print a clean one-page report.
-- Works on phones; no external fonts, scripts or trackers.
+- Installable on phones and desktops as an app; the page still opens offline.
+- Tells the user when the free server is waking up instead of looking stuck.
+- Works on phones; no external fonts, scripts, cookies or trackers.
 
 ## Safety and security
 
-- **No patient identifiers.** The form asks for none and the server never logs case content.
-  API responses are sent with `Cache-Control: no-store`.
+- **No patient identifiers.** The form asks for none, blocks text that looks like a phone,
+  ID, file or insurance number, email or name, and the server never stores or logs case
+  content. API responses are sent with `Cache-Control: no-store`. A first-use notice and an
+  [About, privacy and terms](src/main/resources/static/privacy.html) page explain where data goes
+  (Kenya Data Protection Act, 2019).
 - **Prompt-injection resistant.** Clinician text is wrapped in delimited `<case>` blocks that
   the model is told to treat as data, and the delimiters are stripped from user input.
 - **AI output is never trusted as HTML.** The UI inserts every string with `textContent`, and
@@ -101,7 +118,10 @@ POST /api/analyse
 ```
 
 `consciousness` is one of `alert`, `new_confusion`, `voice`, `pain`, `unresponsive`.
-Every observation is optional; missing ones are listed in `earlyWarning.missing`.
+Every observation is optional; missing ones are listed in `earlyWarning.missing`. Optional
+measurements in `vitals`: `bloodGlucoseMmol`, `weightKg`, `muacCm`. Add `"Pregnancy"` or
+`"Postpartum (≤ 6 weeks)"` to `medicalHistory` to get the obstetric chart in
+`earlyWarning.obstetric`.
 
 ## Running locally
 
@@ -119,6 +139,12 @@ Run the tests (no API key needed; the AI client is mocked):
 
 ```bash
 ./mvnw verify
+```
+
+Evaluate the AI against the 20 clinical cases on any running server (Python 3, no packages):
+
+```bash
+python eval/run_eval.py --base http://localhost:8080
 ```
 
 ## Configuration
@@ -153,11 +179,12 @@ docker run -p 8080:8080 -e GROQ_API_KEY=your-key daktariassist
 ```
 src/main/java/com/daktariassist/
 ├── clinical/   NEWS2, qSOFA and red-flag rules; case and vitals models
-├── ai/         Groq client, prompt builder, defensive JSON parser
+├── ai/         Groq client, prompt builder, defensive JSON parser, dose/Markdown guard
 ├── analysis/   Orchestration, opinion and follow-up models
 ├── web/        REST controller, error handling, rate limit, security headers
 └── config/     Typed configuration and CORS
-src/main/resources/static/   index.html, css/app.css, js/app.js (no build step)
+src/main/resources/static/   index.html, privacy.html, css/, js/, sw.js, manifest.json (no build step)
+eval/                        clinical evaluation cases and runner
 ```
 
 ## Tech stack
@@ -167,7 +194,7 @@ src/main/resources/static/   index.html, css/app.css, js/app.js (no build step)
 | Backend | Java 21, Spring Boot 4.2 (Web MVC, Validation, Actuator), Jackson 3 |
 | AI | Groq API (OpenAI-compatible), GPT-OSS 120B, JSON mode, temperature 0.2 |
 | Frontend | HTML, CSS and vanilla JavaScript modules served by Spring Boot |
-| Tests | JUnit 5, AssertJ, MockMvc, Mockito (80+ tests) |
+| Tests | JUnit 5, AssertJ, MockMvc, Mockito (150 tests), plus a live AI evaluation set |
 | Delivery | GitHub Actions, Docker, Render Blueprint |
 
 ## Important
@@ -175,8 +202,9 @@ src/main/resources/static/   index.html, css/app.css, js/app.js (no build step)
 DaktariAssist is **decision support, not a medical device**, and it has not been clinically
 validated. AI output can be wrong. Clinical judgement always rests with the treating clinician.
 
-NEWS2 © Royal College of Physicians 2017. qSOFA from the Third International Consensus
-Definitions for Sepsis (Sepsis-3). Fast-breathing thresholds from WHO IMCI.
+NEWS2 © Royal College of Physicians 2017. MEOWS: CEMACH 2007; Singh et al., *Anaesthesia* 2012.
+qSOFA from the Third International Consensus Definitions for Sepsis (Sepsis-3); omqSOFA from
+SOMANZ 2017. Danger signs and fast-breathing thresholds from the WHO IMCI chart booklet (2014).
 
 ## License
 

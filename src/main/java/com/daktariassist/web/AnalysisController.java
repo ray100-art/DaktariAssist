@@ -7,12 +7,15 @@ import com.daktariassist.analysis.FollowupRequest;
 import com.daktariassist.analysis.FollowupResponse;
 import com.daktariassist.clinical.CaseRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -21,10 +24,12 @@ public class AnalysisController {
 
     private final AnalysisService analysis;
     private final AiClient ai;
+    private final BuildProperties build;
 
-    public AnalysisController(AnalysisService analysis, AiClient ai) {
+    public AnalysisController(AnalysisService analysis, AiClient ai, ObjectProvider<BuildProperties> build) {
         this.analysis = analysis;
         this.ai = ai;
+        this.build = build.getIfAvailable();
     }
 
     /** Rule-based early-warning checks plus the AI second opinion. */
@@ -41,9 +46,14 @@ public class AnalysisController {
 
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of(
-                "status", "UP",
-                "aiConfigured", ai.isConfigured(),
-                "model", ai.modelName());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", "UP");
+        out.put("aiConfigured", ai.isConfigured());
+        out.put("model", ai.modelName());
+        if (build != null) {
+            out.put("version", build.getVersion());
+            out.put("built", build.getTime());
+        }
+        return out;
     }
 }

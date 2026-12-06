@@ -161,7 +161,8 @@ class ApiIntegrationTest {
     void healthEndpoints() throws Exception {
         mvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.aiConfigured").value(true));
+                .andExpect(jsonPath("$.aiConfigured").value(true))
+                .andExpect(jsonPath("$.version").isNotEmpty());
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }
 

@@ -13,7 +13,7 @@ public final class ClinicalTextGuard {
 
     private static final String NUM = "\\d+(?:[.,]\\d+)?";
     private static final String UNIT = "(?:mg|mcg|µg|micrograms?|ml|mL|IU|units?|g(?=\\s*(?:/\\s*kg|IV|IM|PO|stat\\b|once\\b|daily\\b)))";
-    private static final String PER = "(?:\\s*/\\s*(?:kg|m2|m²|day|dose|hour|hr|h|min)\\b)?";
+    private static final String PER = "(?:\\s*(?:/|per)\\s*(?:kilograms?|kg|m2|m²|day|dose|hours?|hr|h|minutes?|min)\\b)*";
     private static final String FREQ = "(?:\\s*(?:once|twice|daily|bd|tds|qds|od|stat|every\\s+\\d+\\s*(?:h|hours?)))?";
 
     /** A number (or range) followed by a dosing unit, e.g. "500 mg", "20 ml/kg", "1-2 g IV". */
@@ -30,7 +30,10 @@ public final class ClinicalTextGuard {
 
     public static String clean(String text) {
         if (text == null) return null;
-        String out = DOSE.matcher(text).replaceAll(DOSE_REPLACEMENT);
+        // Models often use narrow or non-breaking spaces and hyphens (U+202F, U+00A0, U+2011),
+        // which regex whitespace classes would otherwise miss
+        String out = text.replaceAll("[\u00A0\u2007\u2009\u202F]", " ").replace('\u2011', '-');
+        out = DOSE.matcher(out).replaceAll(DOSE_REPLACEMENT);
         out = BOLD.matcher(out).replaceAll("$2");
         out = HEADING.matcher(out).replaceAll("");
         // Keep "* " list bullets readable as "- ", drop any other asterisks or backticks

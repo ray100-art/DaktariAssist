@@ -13,7 +13,8 @@ class ClinicalTextGuardTest {
     @ValueSource(strings = {
             "Give 30 ml/kg of crystalloid.", "Start ceftriaxone 2 g IV now.", "Paracetamol 500 mg every 6 hours.",
             "Artesunate 2.4 mg/kg stat.", "Give 10-20 ml/kg bolus.", "Insulin 0.1 units/kg/hour.",
-            "Give 5 mL of 10% dextrose per kg."})
+            "Give 5 mL of 10% dextrose per kg.", "A bolus of 20\u202Fml per kilogram.", "Ceftriaxone 2\u00A0g IV once daily.",
+            "Insulin 0.1 units per kg per hour."})
     void removesDoses(String text) {
         String out = ClinicalTextGuard.clean(text);
         assertThat(out).contains(DOSE_REPLACEMENT);
@@ -26,6 +27,11 @@ class ClinicalTextGuardTest {
             "SpO2 89% on air.", "Fever for 3 days, RR 30/min.", "MUAC 11 cm."})
     void keepsLabValuesAndObservations(String text) {
         assertThat(ClinicalTextGuard.clean(text)).isEqualTo(text);
+    }
+
+    @Test
+    void normalisesUnicodeSpacesAndHyphens() {
+        assertThat(ClinicalTextGuard.clean("Start IV\u2011fluids now")).isEqualTo("Start IV-fluids now");
     }
 
     @Test
