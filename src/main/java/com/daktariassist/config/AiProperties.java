@@ -7,6 +7,8 @@ import java.time.Duration;
 /**
  * Settings for the OpenAI-compatible chat API (Groq by default).
  * The app starts without a key; analyses then return the rule-based checks only.
+ *
+ * @param reasoningEffort sent as reasoning_effort for reasoning models (low, medium, high); empty to omit
  */
 @ConfigurationProperties(prefix = "daktari.ai")
 public record AiProperties(
@@ -15,14 +17,17 @@ public record AiProperties(
         String model,
         Double temperature,
         Integer maxTokens,
-        Duration timeout
+        Duration timeout,
+        String reasoningEffort
 ) {
     public AiProperties {
         apiUrl = blankTo(apiUrl, "https://api.groq.com/openai/v1/chat/completions");
-        model = blankTo(model, "llama-3.3-70b-versatile");
+        model = blankTo(model, "openai/gpt-oss-120b");
         temperature = temperature == null ? 0.2 : temperature;
-        maxTokens = maxTokens == null ? 1400 : maxTokens;
-        timeout = timeout == null ? Duration.ofSeconds(30) : timeout;
+        // Reasoning models spend part of this budget thinking before they answer
+        maxTokens = maxTokens == null ? 4000 : maxTokens;
+        timeout = timeout == null ? Duration.ofSeconds(45) : timeout;
+        reasoningEffort = reasoningEffort == null ? "" : reasoningEffort.trim();
     }
 
     public boolean configured() {

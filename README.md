@@ -1,6 +1,6 @@
 # DaktariAssist — clinical second opinion
 
-[![Build](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml/badge.svg)](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F) ![LLM](https://img.shields.io/badge/LLM-Llama_3.3_70B_via_Groq-555)
+[![Build](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml/badge.svg)](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F) ![LLM](https://img.shields.io/badge/LLM-GPT--OSS_120B_via_Groq-555)
 
 DaktariAssist is decision support for doctors and clinical officers in Kenya. A clinician
 enters a patient's presentation, observations and proposed diagnosis. DaktariAssist answers
@@ -65,7 +65,7 @@ Browser form
 EarlyWarningService ──▶ NEWS2, qSOFA, red-flag alerts   (rules, always returned)
     │
     ▼
-PromptBuilder ──▶ Groq (Llama 3.3 70B, JSON mode) ──▶ AiResponseParser
+PromptBuilder ──▶ Groq (GPT-OSS 120B, JSON mode) ──▶ AiResponseParser
     │                                                  (validated, size-limited)
     ▼
 One response: rule-based checks + AI opinion (or opinionError if the AI is down)
@@ -126,9 +126,10 @@ Run the tests (no API key needed; the AI client is mocked):
 | Variable | Default | Purpose |
 |---|---|---|
 | `GROQ_API_KEY` | – | Groq API key. Required for the AI opinion. |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Model name |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Model name |
+| `AI_REASONING_EFFORT` | `low` | `low`, `medium` or `high` for reasoning models; empty to omit |
 | `GROQ_API_URL` | Groq chat completions URL | Any OpenAI-compatible endpoint |
-| `AI_TIMEOUT` | `30s` | Timeout for one AI call |
+| `AI_TIMEOUT` | `45s` | Timeout for one AI call |
 | `RATE_LIMIT_PER_MINUTE` | `10` | AI requests per client IP per minute |
 | `DAKTARI_ALLOWED_ORIGINS` | none | Comma-separated origins allowed to call the API cross-site |
 | `FORWARD_HEADERS_STRATEGY` | `none` | Set to `native` behind a proxy (Render, Nginx) |
@@ -164,7 +165,7 @@ src/main/resources/static/   index.html, css/app.css, js/app.js (no build step)
 | Layer | Tools |
 |---|---|
 | Backend | Java 21, Spring Boot 4.2 (Web MVC, Validation, Actuator), Jackson 3 |
-| AI | Groq API (OpenAI-compatible), Llama 3.3 70B, JSON mode, temperature 0.2 |
+| AI | Groq API (OpenAI-compatible), GPT-OSS 120B, JSON mode, temperature 0.2 |
 | Frontend | HTML, CSS and vanilla JavaScript modules served by Spring Boot |
 | Tests | JUnit 5, AssertJ, MockMvc, Mockito (80+ tests) |
 | Delivery | GitHub Actions, Docker, Render Blueprint |
