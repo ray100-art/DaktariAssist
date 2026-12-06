@@ -1,77 +1,180 @@
-# DaktariAssist — AI clinical second opinion
+# DaktariAssist — clinical second opinion
 
-DaktariAssist is a decision-support tool for doctors and clinical officers in Kenya. A
-clinician enters the patient's presentation, vitals and proposed diagnosis. DaktariAssist
-reviews the whole picture and replies the way a supportive colleague would: *"the clinical
-picture may also be consistent with…"*
+[![Build](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml/badge.svg)](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F) ![LLM](https://img.shields.io/badge/LLM-Llama_3.3_70B_via_Groq-555)
 
-It does not replace the clinician. It gives a structured, respectful second opinion that
-takes the local disease burden into account: malaria, typhoid, TB, HIV, brucellosis,
-meningitis and other conditions common in sub-Saharan Africa.
+DaktariAssist is decision support for doctors and clinical officers in Kenya. A clinician
+enters a patient's presentation, observations and proposed diagnosis. DaktariAssist answers
+in two layers:
 
-[![Build](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml/badge.svg)](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F) ![LLM](https://img.shields.io/badge/LLM-Llama_3.3_70B_via_Groq-555)
+1. **Rule-based safety checks**, calculated by fixed, tested code: NEWS2, qSOFA and red-flag
+   alerts. These work even when the AI is offline.
+2. **An AI second opinion** that reviews the proposed diagnosis the way a supportive colleague
+   would: *"the picture may also be consistent with…"*, with Kenya's disease burden in mind.
 
-## What it returns
+It does not replace the clinician.
 
-For each case, the API returns structured JSON that the UI renders as a report:
+## Features
 
-- **Consistency rating:** green, amber or red, showing how well the proposed diagnosis fits
-  the evidence, with a short explanation.
-- **Red flags** in the vitals or symptoms that need attention.
-- **Two or three differential diagnoses**, each with a reason to consider it.
-- **Three to five recommended tests** to confirm or rule out conditions.
-- **One follow-up question** worth asking the patient.
+**Early warning (rule-based)**
+- **NEWS2** (Royal College of Physicians, 2017) for adults aged 16+, with a per-parameter
+  breakdown, risk band and recommended response. A partial set of observations still reports
+  a band when the score is already medium or high, so a missing value never hides danger.
+- **qSOFA** (Sepsis-3): RR ≥ 22, systolic BP ≤ 100, altered mentation.
+- **Red-flag alerts:** hypoxaemia, shock, hypertensive emergency, raised BP in pregnancy
+  (pre-eclampsia), extreme temperature, heart and breathing rates, altered consciousness,
+  fever with neck stiffness (meningitis), fever in pregnancy or sickle cell disease, fever with
+  jaundice, and a positive WHO four-symptom TB screen in people living with HIV.
+- **Children:** NEWS2 is not used under 16. Fast breathing is flagged with WHO IMCI
+  age thresholds instead.
+
+**AI second opinion**
+- Consistency rating (green / amber / red) for the proposed diagnosis, with the reason.
+- Red flags, two or three differentials with reasons, three to five tests commonly available
+  in Kenya, next steps (never drug doses), and one question to ask the patient.
+- An answer to the clinician's own question, if one was asked.
+- **Follow-up chat** about the same patient, with the conversation kept as context.
+
+**Interface**
+- Accessible form: labelled fields, keyboard-friendly symptom and history chips, inline
+  validation that mirrors the server's rules, and clear error messages.
+- Five sample cases (malaria, meningitis, TB/HIV, pre-eclampsia, child pneumonia).
+- Copy a plain-text summary for the notes, or print a clean one-page report.
+- Works on phones; no external fonts, scripts or trackers.
+
+## Safety and security
+
+- **No patient identifiers.** The form asks for none and the server never logs case content.
+  API responses are sent with `Cache-Control: no-store`.
+- **Prompt-injection resistant.** Clinician text is wrapped in delimited `<case>` blocks that
+  the model is told to treat as data, and the delimiters are stripped from user input.
+- **AI output is never trusted as HTML.** The UI inserts every string with `textContent`, and
+  a strict Content-Security-Policy (`script-src 'self'`, no inline scripts or styles) backs it up.
+- **Validation** on every field (ranges for vitals, BP consistency, pregnancy only for female
+  patients) with RFC 9457 problem responses.
+- **Rate limiting** per client IP on the AI endpoints (default 10 per minute) so a public
+  deployment cannot drain the API key.
+- **Same-origin by default.** CORS is closed unless origins are listed explicitly.
+- Security headers: CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, HSTS over HTTPS.
 
 ## How it works
 
 ```
-Browser form ──POST /api/analyse──▶ Spring Boot API ──▶ Groq (Llama 3.3 70B)
-      ▲                                  │   system prompt: role, tone, Kenyan context,
-      └────────── structured report ◀────┘   strict JSON schema, temperature 0.2
+Browser form
+    │  POST /api/analyse
+    ▼
+EarlyWarningService ──▶ NEWS2, qSOFA, red-flag alerts   (rules, always returned)
+    │
+    ▼
+PromptBuilder ──▶ Groq (Llama 3.3 70B, JSON mode) ──▶ AiResponseParser
+    │                                                  (validated, size-limited)
+    ▼
+One response: rule-based checks + AI opinion (or opinionError if the AI is down)
 ```
 
-- The **system prompt** sets the assistant's tone (collegial, never "the diagnosis is
-  wrong"), its Kenyan clinical context, and a strict JSON output schema.
-- A **low temperature (0.2)** keeps answers consistent from one case to the next.
-- The service **strips any Markdown fences** from the model's reply and parses the JSON into
-  typed Java objects before returning it. Errors come back as a structured `error` field.
-
-## Inputs
-
-Age, sex, chief complaint, symptoms, duration, temperature, blood pressure, heart rate,
-SpO₂, respiratory rate, medical history, the proposed diagnosis, and an optional question.
-
-## Tech stack
-
-| Layer | Tools |
-|---|---|
-| Backend | Java 21, Spring Boot 3.3 (Web), Jackson |
-| AI | Groq API (OpenAI-compatible), `llama-3.3-70b-versatile` |
-| Frontend | HTML, CSS, vanilla JavaScript (served by Spring Boot) |
-| Build | Maven (wrapper included) |
-
-## Running locally
-
-**Requirements:** JDK 21 or newer, and a free API key from https://console.groq.com.
-
-```bash
-export GROQ_API_KEY=your-groq-api-key     # PowerShell: $env:GROQ_API_KEY="..."
-./mvnw spring-boot:run                    # Windows: mvnw.cmd spring-boot:run
-```
-
-Open http://localhost:8080/Index.html. `GET /api/health` confirms the server is up.
+If the AI is down or not configured, `/api/analyse` still returns `200` with the rule-based
+checks and an `opinionError` message, so the clinician always gets the safety layer.
 
 ## API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `POST` | `/api/analyse` | Analyse a case and return the structured second opinion |
-| `GET` | `/api/health` | Health check |
+| `POST` | `/api/analyse` | Early-warning checks plus the AI second opinion |
+| `POST` | `/api/followup` | A follow-up question about an analysed case |
+| `GET` | `/api/health` | Status, whether the AI key is configured, model name |
+| `GET` | `/actuator/health` | Liveness/readiness for the hosting platform |
+
+Example request:
+
+```json
+POST /api/analyse
+{
+  "age": 26, "sex": "Male",
+  "chiefComplaint": "High fever with chills", "duration": "3 days",
+  "symptoms": ["Fever", "Headache"],
+  "vitals": { "temperatureC": 38.9, "systolicBp": 118, "diastolicBp": 74, "heartRate": 104,
+              "respiratoryRate": 20, "spo2": 97, "onSupplementalOxygen": false,
+              "consciousness": "alert" },
+  "medicalHistory": ["Recent travel"],
+  "proposedDiagnosis": "Uncomplicated malaria",
+  "clinicianQuestion": "Is outpatient treatment safe?"
+}
+```
+
+`consciousness` is one of `alert`, `new_confusion`, `voice`, `pain`, `unresponsive`.
+Every observation is optional; missing ones are listed in `earlyWarning.missing`.
+
+## Running locally
+
+**Requirements:** JDK 21+, and a free API key from https://console.groq.com (optional: without
+it the rule-based checks still work).
+
+```bash
+export GROQ_API_KEY=your-key        # PowerShell: $env:GROQ_API_KEY="your-key"
+./mvnw spring-boot:run              # Windows: mvnw.cmd spring-boot:run
+```
+
+Open http://localhost:8080.
+
+Run the tests (no API key needed; the AI client is mocked):
+
+```bash
+./mvnw verify
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | – | Groq API key. Required for the AI opinion. |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Model name |
+| `GROQ_API_URL` | Groq chat completions URL | Any OpenAI-compatible endpoint |
+| `AI_TIMEOUT` | `30s` | Timeout for one AI call |
+| `RATE_LIMIT_PER_MINUTE` | `10` | AI requests per client IP per minute |
+| `DAKTARI_ALLOWED_ORIGINS` | none | Comma-separated origins allowed to call the API cross-site |
+| `FORWARD_HEADERS_STRATEGY` | `none` | Set to `native` behind a proxy (Render, Nginx) |
+| `PORT` | `8080` | HTTP port |
+
+## Deploying
+
+**Render (free tier):** New → Blueprint → choose this repository. `render.yaml` builds the
+Dockerfile; add `GROQ_API_KEY` in the dashboard when prompted.
+
+**Any Docker host:**
+
+```bash
+docker build -t daktariassist .
+docker run -p 8080:8080 -e GROQ_API_KEY=your-key daktariassist
+```
+
+## Project structure
+
+```
+src/main/java/com/daktariassist/
+├── clinical/   NEWS2, qSOFA and red-flag rules; case and vitals models
+├── ai/         Groq client, prompt builder, defensive JSON parser
+├── analysis/   Orchestration, opinion and follow-up models
+├── web/        REST controller, error handling, rate limit, security headers
+└── config/     Typed configuration and CORS
+src/main/resources/static/   index.html, css/app.css, js/app.js (no build step)
+```
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Backend | Java 21, Spring Boot 4.2 (Web MVC, Validation, Actuator), Jackson 3 |
+| AI | Groq API (OpenAI-compatible), Llama 3.3 70B, JSON mode, temperature 0.2 |
+| Frontend | HTML, CSS and vanilla JavaScript modules served by Spring Boot |
+| Tests | JUnit 5, AssertJ, MockMvc, Mockito (80+ tests) |
+| Delivery | GitHub Actions, Docker, Render Blueprint |
 
 ## Important
 
-DaktariAssist is a **decision-support prototype**. It is not a medical device and has not
-been clinically validated. Clinical judgement always rests with the treating clinician.
+DaktariAssist is **decision support, not a medical device**, and it has not been clinically
+validated. AI output can be wrong. Clinical judgement always rests with the treating clinician.
+
+NEWS2 © Royal College of Physicians 2017. qSOFA from the Third International Consensus
+Definitions for Sepsis (Sepsis-3). Fast-breathing thresholds from WHO IMCI.
 
 ## License
 

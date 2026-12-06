@@ -1,0 +1,17 @@
+# Render Blueprint: New → Blueprint → pick this repository.
+services:
+  - type: web
+    name: daktariassist
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false          # set it in the Render dashboard; never commit it
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: FORWARD_HEADERS_STRATEGY
+        value: native        # Render is a proxy: use X-Forwarded-For for rate limits
