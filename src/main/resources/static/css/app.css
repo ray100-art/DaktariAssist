@@ -356,10 +356,59 @@ table.components { width: 100%; border-collapse: collapse; margin-top: 8px; }
 /* ── Print: just the report ──────────────────────────────────────── */
 @media print {
     body { background: #fff; font-size: 12px; }
-    .topbar, .form-card, .skip-link, .result-actions, .chat-form, .footer .small, #state-empty { display: none !important; }
+    .topbar, .form-card, .skip-link, .result-actions, .chat-form, .footer .small, #state-empty, .banner, dialog { display: none !important; }
     .layout { display: block; padding: 0; }
     .results { position: static; }
     .card { box-shadow: none; break-inside: avoid; }
     .print-only { display: block !important; }
 }
 .print-only { display: none; }
+
+/* ── Banner (server waking, offline) ─────────────────────────────── */
+.banner {
+    max-width: 1280px; margin: 14px auto 0; padding: 10px 16px; border-radius: var(--radius-sm);
+    background: var(--blue-bg); border: 1px solid var(--blue-line); color: #1d4f91; font-size: .9rem;
+}
+.banner[data-kind="warn"] { background: var(--amber-bg); border-color: var(--amber-line); color: var(--amber); }
+@media (max-width: 1320px) { .banner { margin: 14px 20px 0; } }
+
+/* ── Danger-sign chips ───────────────────────────────────────────── */
+.chips-danger .chip[aria-pressed="true"] { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+
+/* ── MEOWS card ──────────────────────────────────────────────────── */
+.score-split { display: flex; align-items: baseline; justify-content: center; gap: 4px; font-size: 1.7rem; font-weight: 800; line-height: 1; }
+.n-red { color: var(--red); }
+.n-yellow { color: #b7791f; }
+.n-sep { color: var(--muted); font-size: 1.1rem; }
+.meows-triggered .score { border-color: var(--red-line); background: var(--red-bg); }
+.meows-watch .score { border-color: var(--amber-line); background: var(--amber-bg); }
+.meows-no_trigger .score { border-color: var(--green-line); background: var(--green-bg); }
+.ew-note { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+.flag { display: inline-block; min-width: 56px; text-align: center; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.flag-red { background: var(--red-bg); color: var(--red); }
+.flag-yellow { background: #fef7d6; color: #8a5a00; }
+.flag-none { color: var(--muted); }
+
+/* ── First-use acknowledgement ───────────────────────────────────── */
+dialog.ack {
+    max-width: 480px; width: calc(100% - 32px); border: 0; border-radius: var(--radius);
+    padding: 26px 24px 20px; box-shadow: 0 20px 60px rgba(15, 27, 45, .35); color: var(--ink);
+}
+dialog.ack::backdrop { background: rgba(15, 27, 45, .55); }
+dialog.ack form { padding: 0; text-align: center; }
+dialog.ack h2 { font-size: 1.2rem; margin-bottom: 12px; }
+.ack-list { text-align: left; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: .92rem; margin-bottom: 14px; }
+dialog.ack .check { justify-content: center; margin: 0 0 6px; }
+dialog.ack .form-actions { border-top: 0; justify-content: center; }
+
+/* ── Content pages (privacy) ─────────────────────────────────────── */
+.page { max-width: 820px; margin: 20px auto; padding: 0 20px; }
+.page .card { padding: 26px 28px; }
+.page h1 { font-size: 1.5rem; margin-bottom: 6px; }
+.page h2 { font-size: 1.1rem; margin: 22px 0 8px; color: var(--primary); }
+.page p, .page li { color: var(--ink-2); }
+.page p + p { margin-top: 8px; }
+.page ul { padding-left: 20px; display: grid; gap: 5px; }
+.page table { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: 6px; }
+.page th, .page td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+.footer a, .page a { color: var(--primary); }

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 /**
- * Observations at presentation. Every value is optional; ranges reject typing
+ * Observations and bedside measurements at presentation. Every value is optional; ranges reject typing
  * mistakes (e.g. 389 instead of 38.9) rather than describe what is normal.
  */
 public record Vitals(
@@ -37,8 +37,27 @@ public record Vitals(
 
         Boolean onSupplementalOxygen,
 
-        Consciousness consciousness
+        Consciousness consciousness,
+
+        @DecimalMin(value = "0.5", message = "Blood glucose must be between 0.5 and 50 mmol/L")
+        @DecimalMax(value = "50.0", message = "Blood glucose must be between 0.5 and 50 mmol/L")
+        Double bloodGlucoseMmol,
+
+        @DecimalMin(value = "0.3", message = "Weight must be between 0.3 and 300 kg")
+        @DecimalMax(value = "300.0", message = "Weight must be between 0.3 and 300 kg")
+        Double weightKg,
+
+        @DecimalMin(value = "5.0", message = "MUAC must be between 5 and 50 cm")
+        @DecimalMax(value = "50.0", message = "MUAC must be between 5 and 50 cm")
+        Double muacCm
 ) {
+
+    /** Core observations only (no glucose, weight or MUAC). */
+    public Vitals(Double temperatureC, Integer systolicBp, Integer diastolicBp, Integer heartRate,
+                  Integer respiratoryRate, Integer spo2, Boolean onSupplementalOxygen, Consciousness consciousness) {
+        this(temperatureC, systolicBp, diastolicBp, heartRate, respiratoryRate, spo2, onSupplementalOxygen,
+                consciousness, null, null, null);
+    }
 
     public static Vitals empty() {
         return new Vitals(null, null, null, null, null, null, null, null);

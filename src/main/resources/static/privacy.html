@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>About, privacy and terms — DaktariAssist</title>
+    <meta name="description" content="How DaktariAssist works, what happens to the case details you enter, and the terms of use.">
+    <meta name="theme-color" content="#0b4f6c">
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="/" aria-label="DaktariAssist home">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+            <span>
+                <span class="brand-name">DaktariAssist</span>
+                <span class="brand-sub">Clinical second opinion</span>
+            </span>
+        </a>
+        <div class="topbar-right"><a class="badge-clinicians" href="/">Back to the app</a></div>
+    </div>
+</header>
+
+<main class="page">
+    <article class="card">
+        <h1>About, privacy and terms</h1>
+        <p class="muted">Last updated 6 December 2026</p>
+
+        <h2>What DaktariAssist is</h2>
+        <p>DaktariAssist is decision support for doctors, clinical officers, nurses and midwives in Kenya.
+            You describe a patient and your working diagnosis; it returns two things:</p>
+        <ul>
+            <li><strong>Rule-based checks</strong>, calculated by fixed, tested code: NEWS2 and qSOFA for adults,
+                the obstetric chart MEOWS and omqSOFA in pregnancy and the six weeks after birth, the WHO IMCI
+                danger signs for children under five, and red flags for glucose, MUAC and vital signs.</li>
+            <li><strong>An AI second opinion</strong> on your diagnosis, written by a large language model.</li>
+        </ul>
+
+        <h2>Not a medical device</h2>
+        <p>DaktariAssist has not been clinically validated or registered as a medical device. The AI can be wrong,
+            incomplete or out of date. It does not give drug doses; always follow the Kenya Ministry of Health
+            guidelines and your facility's protocols. Clinical decisions remain the responsibility of the treating
+            health worker. Do not delay emergency care to use this tool.</p>
+
+        <h2>What happens to the details you enter</h2>
+        <table>
+            <tbody>
+            <tr><th scope="row">Identifiers</th>
+                <td>The form never asks for names, phone numbers, ID, hospital or insurance numbers, and it blocks
+                    text that looks like one. Please keep it that way: the case details are then not personal data
+                    about an identifiable patient.</td></tr>
+            <tr><th scope="row">Our server</th>
+                <td>Runs on Render in Frankfurt (EU). Case details are processed in memory to produce the answer and
+                    are <strong>not stored</strong>: there is no database. Server logs record timings and errors,
+                    never case content.</td></tr>
+            <tr><th scope="row">The AI service</th>
+                <td>To write the second opinion, the case details are sent over an encrypted connection to
+                    <a href="https://groq.com/privacy-policy/" rel="noopener">Groq</a> (United States), which runs the
+                    open-weight model. Groq processes them under its own terms and privacy policy.</td></tr>
+            <tr><th scope="row">Your browser</th>
+                <td>Your acknowledgement of these terms is saved on your device. The last five cases are kept in this
+                    browser tab only and are deleted when you close it. No cookies, analytics or trackers.</td></tr>
+            <tr><th scope="row">Rate limiting</th>
+                <td>To protect the service, your IP address is counted in memory for one minute and then forgotten.</td></tr>
+            </tbody>
+        </table>
+
+        <h2>Kenya Data Protection Act, 2019</h2>
+        <p>Health information is sensitive personal data under the Act. DaktariAssist is designed so that no
+            identifiable patient data needs to be entered, and none is stored. If you work under an institutional
+            data-protection policy, follow it: do not enter anything your facility does not allow to leave its systems.</p>
+
+        <h2>Clinical sources</h2>
+        <ul>
+            <li>National Early Warning Score (NEWS2), Royal College of Physicians, 2017.</li>
+            <li>Modified Early Obstetric Warning System (MEOWS), CEMACH 2007; Singh et al., <em>Anaesthesia</em> 2012.</li>
+            <li>qSOFA, Third International Consensus Definitions for Sepsis (Sepsis-3), 2016; omqSOFA, SOMANZ 2017.</li>
+            <li>WHO Integrated Management of Childhood Illness (IMCI) chart booklet, 2014.</li>
+            <li>MUAC cut-offs: WHO and UNICEF, 2009; Kenya Integrated Management of Acute Malnutrition guideline.</li>
+        </ul>
+
+        <h2>Open source</h2>
+        <p>The code, including every rule and the exact AI instructions, is public on
+            <a href="https://github.com/ray100-art/DaktariAssist" rel="noopener">GitHub</a>. Report a problem or a
+            clinical error by opening an issue there.</p>
+    </article>
+</main>
+
+<footer class="footer">
+    <p class="muted small">DaktariAssist is decision support, not a medical device.</p>
+</footer>
+</body>
+</html>

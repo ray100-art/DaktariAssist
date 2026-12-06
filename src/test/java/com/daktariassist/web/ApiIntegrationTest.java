@@ -104,7 +104,7 @@ class ApiIntegrationTest {
                         .content("{\"age\":30,\"sex\":\"Male\",\"chiefComplaint\":\"Pain\",\"proposedDiagnosis\":\"x\","
                                 + "\"medicalHistory\":[\"Pregnancy\"]}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Pregnancy cannot be recorded for a male patient"));
+                .andExpect(jsonPath("$.detail").value("Pregnancy or the postpartum period cannot be recorded for a male patient"));
     }
 
     @Test

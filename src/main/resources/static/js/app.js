@@ -8,8 +8,14 @@ const SYMPTOMS = [
 ];
 
 const HISTORY = [
-    'None', 'HIV+', 'Diabetes', 'Hypertension', 'Pregnancy', 'Sickle cell disease',
+    'None', 'HIV+', 'Diabetes', 'Hypertension', 'Pregnancy', 'Postpartum (≤ 6 weeks)', 'Sickle cell disease',
     'Asthma / COPD', 'TB (current or past)', 'Heart disease', 'Kidney disease', 'Recent travel',
+];
+
+// WHO IMCI general danger signs and severe-pneumonia signs (shown for children under 5)
+const DANGER_SIGNS = [
+    'Unable to drink or breastfeed', 'Vomits everything', 'Lethargic or unconscious',
+    'Chest indrawing', 'Stridor in calm child',
 ];
 
 const SAMPLES = [
@@ -57,15 +63,29 @@ const SAMPLES = [
         id: 'child', label: 'Child with cough and fast breathing',
         data: {
             age: 2, sex: 'Male', chiefComplaint: 'Cough and difficulty breathing', duration: '3 days',
-            symptoms: ['Cough', 'Fever', 'Shortness of breath'],
-            vitals: { temperatureC: 38.4, systolicBp: null, diastolicBp: null, heartRate: 142, respiratoryRate: 48, spo2: 93, onSupplementalOxygen: false, consciousness: 'alert' },
-            medicalHistory: ['None'], additionalNotes: 'Lower chest wall indrawing noted.',
+            symptoms: ['Cough', 'Fever', 'Shortness of breath', 'Chest indrawing', 'Unable to drink or breastfeed'],
+            vitals: { temperatureC: 38.4, systolicBp: null, diastolicBp: null, heartRate: 142, respiratoryRate: 48, spo2: 93, onSupplementalOxygen: false, consciousness: 'alert', bloodGlucoseMmol: 3.4, weightKg: 10.5, muacCm: 12.1 },
+            medicalHistory: ['None'], additionalNotes: 'Mother reports poor feeding since yesterday.',
             proposedDiagnosis: 'Common cold', clinicianQuestion: '',
+        },
+    },
+    {
+        id: 'postpartum', label: 'Fever five days after delivery',
+        data: {
+            age: 23, sex: 'Female', chiefComplaint: 'Fever and lower abdominal pain', duration: '2 days',
+            symptoms: ['Fever', 'Abdominal pain', 'Fatigue'],
+            vitals: { temperatureC: 38.9, systolicBp: 92, diastolicBp: 58, heartRate: 124, respiratoryRate: 26, spo2: 96, onSupplementalOxygen: false, consciousness: 'alert', bloodGlucoseMmol: 6.1 },
+            medicalHistory: ['Postpartum (≤ 6 weeks)'], additionalNotes: 'Home delivery 5 days ago, prolonged labour. Foul-smelling lochia.',
+            proposedDiagnosis: 'Malaria', clinicianQuestion: 'What should I do before transferring her?',
         },
     },
 ];
 
-const VITAL_FIELDS = ['temperatureC', 'systolicBp', 'diastolicBp', 'heartRate', 'respiratoryRate', 'spo2'];
+const VITAL_FIELDS = ['temperatureC', 'systolicBp', 'diastolicBp', 'heartRate', 'respiratoryRate', 'spo2',
+    'bloodGlucoseMmol', 'weightKg', 'muacCm'];
+const OBSTETRIC = ['Pregnancy', 'Postpartum (≤ 6 weeks)'];
+const RECENT_KEY = 'daktari.recent.v1';
+const ACK_KEY = 'daktari.ack.v1';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -147,12 +167,16 @@ function onChipClick(e) {
         return;
     }
     chip.setAttribute('aria-pressed', String(on));
-    // "None" is exclusive in the history group
+    // "None" is exclusive in the history group, and so are pregnancy and postpartum
     if (container.id === 'history' && on) {
-        const isNone = chip.dataset.value === 'None';
+        const value = chip.dataset.value;
+        const isNone = value === 'None';
         for (const other of container.querySelectorAll('.chip')) {
             if (other === chip) continue;
-            if (isNone || other.dataset.value === 'None') other.setAttribute('aria-pressed', 'false');
+            const o = other.dataset.value;
+            if (isNone || o === 'None' || (OBSTETRIC.includes(value) && OBSTETRIC.includes(o))) {
+                other.setAttribute('aria-pressed', 'false');
+            }
         }
     }
     clearFieldError(container.id === 'history' ? 'medicalHistory' : 'symptoms');
@@ -170,11 +194,23 @@ function addCustomSymptom() {
 
 function syncPregnancy() {
     const male = document.querySelector('input[name="sex"]:checked')?.value === 'Male';
-    const chip = $('#history .chip[data-value="Pregnancy"]');
-    if (!chip) return;
-    chip.disabled = male;
-    if (male) chip.setAttribute('aria-pressed', 'false');
-    chip.title = male ? 'Not applicable for a male patient' : '';
+    for (const value of OBSTETRIC) {
+        const chip = $(`#history .chip[data-value="${value}"]`);
+        if (!chip) continue;
+        chip.disabled = male;
+        if (male) chip.setAttribute('aria-pressed', 'false');
+        chip.title = male ? 'Not applicable for a male patient' : '';
+    }
+}
+
+function isUnderFive() {
+    const raw = $('#age').value.trim();
+    return raw !== '' && Number(raw) < 5;
+}
+
+/** IMCI danger signs only apply to children under five. */
+function syncAge() {
+    $('#danger-field').hidden = !isUnderFive();
 }
 
 // ── Form ────────────────────────────────────────────────────────────
@@ -200,7 +236,7 @@ function collect() {
         sex: document.querySelector('input[name="sex"]:checked')?.value ?? null,
         chiefComplaint: textOrNull('chiefComplaint'),
         duration: textOrNull('duration'),
-        symptoms: selected($('#symptoms')),
+        symptoms: [...selected($('#symptoms')), ...(isUnderFive() ? selected($('#danger-signs')) : [])],
         vitals,
         medicalHistory: selected($('#history')),
         additionalNotes: textOrNull('additionalNotes'),
@@ -221,9 +257,12 @@ function fill(data) {
     for (const f of VITAL_FIELDS) $(`#${f}`).value = data.vitals?.[f] ?? '';
     $('#onSupplementalOxygen').checked = !!data.vitals?.onSupplementalOxygen;
     $('#consciousness').value = data.vitals?.consciousness ?? 'alert';
-    setSelected($('#symptoms'), data.symptoms ?? []);
+    const symptoms = data.symptoms ?? [];
+    setSelected($('#symptoms'), symptoms.filter(x => !DANGER_SIGNS.includes(x)));
+    setSelected($('#danger-signs'), symptoms.filter(x => DANGER_SIGNS.includes(x)));
     setSelected($('#history'), data.medicalHistory ?? []);
     syncPregnancy();
+    syncAge();
 }
 
 /** Client-side checks mirror the server's, so most mistakes are caught before a round trip. */
@@ -249,14 +288,43 @@ function validate(c) {
     range('vitals.heartRate', v.heartRate, 20, 250, 'Heart rate', ' bpm');
     range('vitals.respiratoryRate', v.respiratoryRate, 4, 80, 'Respiratory rate', '/min');
     range('vitals.spo2', v.spo2, 50, 100, 'SpO₂', '%');
+    range('vitals.bloodGlucoseMmol', v.bloodGlucoseMmol, 0.5, 50, 'Blood glucose', ' mmol/L');
+    range('vitals.weightKg', v.weightKg, 0.3, 300, 'Weight', ' kg');
+    range('vitals.muacCm', v.muacCm, 5, 50, 'MUAC', ' cm');
     if ((v.systolicBp == null) !== (v.diastolicBp == null)) {
         errors['vitals.bloodPressureComplete'] = 'Enter both systolic and diastolic pressure';
     } else if (v.systolicBp != null && v.diastolicBp != null && v.diastolicBp >= v.systolicBp
         && !errors['vitals.systolicBp'] && !errors['vitals.diastolicBp']) {
         errors['vitals.bloodPressureConsistent'] = 'Systolic pressure must be higher than diastolic';
     }
-    if (c.sex === 'Male' && c.medicalHistory.includes('Pregnancy')) {
-        errors.pregnancyConsistent = 'Pregnancy cannot be recorded for a male patient';
+    if (c.sex === 'Male' && c.medicalHistory.some(h => OBSTETRIC.includes(h))) {
+        errors.pregnancyConsistent = 'Pregnancy or the postpartum period cannot be recorded for a male patient';
+    }
+    Object.assign(errors, identifierErrors(c));
+    return errors;
+}
+
+// Patterns that look like patient identifiers. Deliberately broad: a false alarm costs a click,
+// a leaked identifier cannot be taken back.
+const IDENTIFIER_PATTERNS = [
+    [/(?:\+?254|\b0)[\s-]?[17]\d{2}[\s-]?\d{3}[\s-]?\d{3}\b/, 'a phone number'],
+    [/[\w.+-]+@[\w-]+\.[\w.]+/, 'an email address'],
+    [/\b\d{7,10}\b/, 'an ID or file number'],
+    [/\b(?:ip|op|mrn|nhif|sha|file|hospital|patient)\s*(?:no\.?|number|#)\s*[:#]?\s*\w*\d/i, 'a hospital or insurance number'],
+    [/\b(?:name|jina)\s*[:=-]/i, 'a name'],
+];
+
+function identifierErrors(c) {
+    const fields = {
+        chiefComplaint: c.chiefComplaint, duration: c.duration, additionalNotes: c.additionalNotes,
+        proposedDiagnosis: c.proposedDiagnosis, clinicianQuestion: c.clinicianQuestion,
+        symptoms: c.symptoms.join(' · '),
+    };
+    const errors = {};
+    for (const [key, value] of Object.entries(fields)) {
+        if (!value) continue;
+        const hit = IDENTIFIER_PATTERNS.find(([re]) => re.test(value));
+        if (hit) errors[key] = `This looks like ${hit[1]}. Remove patient identifiers before submitting.`;
     }
     return errors;
 }
@@ -341,21 +409,38 @@ async function api(path, body) {
         // non-JSON response
     }
     if (!res.ok) {
-        throw new ApiError(data?.detail || `Request failed (${res.status}).`, res.status, data);
+        const starting = [502, 503, 504].includes(res.status) && !data;
+        const message = data?.detail
+            || (starting ? 'The server is starting up or restarting. Please try again in a minute.' : `Request failed (${res.status}).`);
+        throw new ApiError(message, res.status, data);
     }
     return data;
 }
 
+function showBanner(message, kind = 'info') {
+    const b = $('#banner');
+    b.textContent = message;
+    b.dataset.kind = kind;
+    b.hidden = !message;
+}
+
+const WAKING = 'Starting the server… Free hosting sleeps when idle, so the first visit can take up to a minute.';
+
 async function checkHealth() {
     const pill = $('#ai-status');
+    const slow = setTimeout(() => showBanner(WAKING), 2500);
     try {
         const h = await api('/api/health');
+        clearTimeout(slow);
+        if ($('#banner').textContent === WAKING) showBanner('');
         pill.dataset.state = h.aiConfigured ? 'ok' : 'off';
         pill.textContent = h.aiConfigured ? 'AI online' : 'AI not configured';
         pill.title = h.aiConfigured ? `Model: ${h.model}` : 'Early-warning checks still work; the AI opinion is unavailable.';
     } catch {
+        clearTimeout(slow);
         pill.dataset.state = 'down';
         pill.textContent = 'Server offline';
+        showBanner('The server could not be reached. Check your connection; if the problem continues, try again in a minute.', 'warn');
     }
 }
 
@@ -372,14 +457,49 @@ function sectionTitle(iconName, text, tag) {
         tag ? el('span', { class: `tag-rule${tag === 'AI' ? ' tag-ai' : ''}` }, tag === 'AI' ? 'AI-generated' : 'Rule-based') : null);
 }
 
+const FLAG_LABEL = { red: 'Red', yellow: 'Yellow', none: '—' };
+
+function renderObstetric(ew) {
+    const o = ew.obstetric;
+    const card = el('section', { class: `card section meows-${o.risk}` });
+    card.append(sectionTitle('heart', 'Obstetric early warning (MEOWS)', 'rules'));
+    const meta = el('div', { class: 'ew-meta' });
+    if (ew.qsofaScore != null) {
+        meta.append(el('span', { class: `pill${ew.qsofaPositive ? ' pill-red' : ''}` }, `${ew.qsofaName} ${ew.qsofaScore}/3`));
+    }
+    if (o.missing.length) meta.append(el('span', { class: 'pill pill-amber' }, `Missing: ${o.missing.join(', ')}`));
+    card.append(el('div', { class: 'ew' },
+        el('div', { class: 'score score-meows', role: 'img', 'aria-label': `${o.redTriggers} red and ${o.yellowTriggers} yellow parameters` },
+            el('div', {},
+                el('div', { class: 'score-split' },
+                    el('span', { class: 'n-red' }, String(o.redTriggers)), el('span', { class: 'n-sep' }, '·'),
+                    el('span', { class: 'n-yellow' }, String(o.yellowTriggers))),
+                el('div', { class: 'score-cap' }, 'Red · Yellow'))),
+        el('div', {},
+            el('p', { class: 'ew-band' }, o.label),
+            el('p', { class: 'ew-guidance' }, o.guidance),
+            el('p', { class: 'ew-note' }, ew.news2Guidance),
+            meta.childElementCount ? meta : null)));
+    const rows = o.components.map(c => el('tr', {},
+        el('td', {}, c.parameter), el('td', {}, c.value),
+        el('td', {}, el('span', { class: `flag flag-${c.flag}` }, FLAG_LABEL[c.flag] ?? c.flag))));
+    card.append(el('details', { class: 'breakdown' },
+        el('summary', {}, 'Chart breakdown'),
+        el('table', { class: 'components' },
+            el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Parameter'), el('th', { scope: 'col' }, 'Value'), el('th', { scope: 'col' }, 'Band'))),
+            el('tbody', {}, rows))));
+    return card;
+}
+
 function renderEarlyWarning(ew) {
+    if (ew.obstetric) return renderObstetric(ew);
     const card = el('section', { class: `card section risk-${ew.news2Risk}` });
     card.append(sectionTitle('heart', 'Early warning', 'rules'));
 
     const scoreText = ew.news2Score == null ? '—' : String(ew.news2Score);
     const meta = el('div', { class: 'ew-meta' });
     if (ew.qsofaScore != null) {
-        meta.append(el('span', { class: `pill${ew.qsofaPositive ? ' pill-red' : ''}` }, `qSOFA ${ew.qsofaScore}/3`));
+        meta.append(el('span', { class: `pill${ew.qsofaPositive ? ' pill-red' : ''}` }, `${ew.qsofaName} ${ew.qsofaScore}/3`));
     }
     if (ew.missing?.length) {
         meta.append(el('span', { class: 'pill pill-amber' }, `Missing: ${ew.missing.join(', ')}`));
@@ -550,12 +670,16 @@ async function analyse(caseData) {
     if (state.busy) return;
     setBusy(true);
     show('loading');
+    const note = $('#loading-note');
+    note.textContent = 'This usually takes a few seconds.';
+    const slow = setTimeout(() => { note.textContent = 'Still working. If the server was asleep it can take up to a minute to wake.'; }, 15000);
     try {
         const result = await api('/api/analyse', caseData);
         state.lastCase = caseData;
         state.lastResult = result;
         state.chat = [];
         renderResult(caseData, result);
+        rememberCase(caseData, result);
     } catch (err) {
         if (err.status === 400 && err.body?.errors) {
             showErrors(err.body.errors);
@@ -566,8 +690,43 @@ async function analyse(caseData) {
         }
         show(state.lastResult ? 'result' : 'empty');
     } finally {
+        clearTimeout(slow);
         setBusy(false);
     }
+}
+
+// ── Recent cases (this browser tab only, cleared when it closes) ─────
+function loadRecent() {
+    try {
+        return JSON.parse(sessionStorage.getItem(RECENT_KEY)) ?? [];
+    } catch {
+        return [];
+    }
+}
+
+function rememberCase(caseData, result) {
+    const recent = loadRecent().filter(r => JSON.stringify(r.caseData) !== JSON.stringify(caseData));
+    recent.unshift({ id: `r${Date.now()}`, at: new Date().toISOString(), caseData, result });
+    try {
+        sessionStorage.setItem(RECENT_KEY, JSON.stringify(recent.slice(0, 5)));
+    } catch {
+        // storage full or disabled: recent cases are a convenience only
+    }
+    renderRecentOptions();
+}
+
+function renderRecentOptions() {
+    const select = $('#sample-select');
+    select.querySelector('optgroup[data-recent]')?.remove();
+    const recent = loadRecent();
+    if (!recent.length) return;
+    const group = el('optgroup', { label: 'Recent (this tab)', 'data-recent': 'true' });
+    for (const r of recent) {
+        const c = r.caseData;
+        const time = new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        group.append(el('option', { value: r.id }, `${time} · ${c.age} y ${c.sex} · ${c.proposedDiagnosis}`));
+    }
+    select.append(group);
 }
 
 async function onSubmit(e) {
@@ -632,9 +791,18 @@ function summaryText() {
     if (v.respiratoryRate != null) obs.push(`RR ${v.respiratoryRate}`);
     if (v.spo2 != null) obs.push(`SpO2 ${v.spo2}%${v.onSupplementalOxygen ? ' on O2' : ''}`);
     if (obs.length) lines.push(`Obs: ${obs.join(', ')}.`);
+    const measures = [];
+    if (v.bloodGlucoseMmol != null) measures.push(`RBS ${v.bloodGlucoseMmol} mmol/L`);
+    if (v.weightKg != null) measures.push(`Wt ${v.weightKg} kg`);
+    if (v.muacCm != null) measures.push(`MUAC ${v.muacCm} cm`);
+    if (measures.length) lines.push(`Measurements: ${measures.join(', ')}.`);
     lines.push(`Proposed diagnosis: ${c.proposedDiagnosis}.`);
-    lines.push(ew.news2Score == null ? `NEWS2: ${ew.news2Label}.` : `NEWS2: ${ew.news2Score} (${ew.news2Label}).`
-        + (ew.qsofaScore != null ? ` qSOFA ${ew.qsofaScore}/3.` : ''));
+    const qsofa = ew.qsofaScore != null ? ` ${ew.qsofaName} ${ew.qsofaScore}/3.` : '';
+    if (ew.obstetric) {
+        lines.push(`MEOWS: ${ew.obstetric.label} (${ew.obstetric.redTriggers} red, ${ew.obstetric.yellowTriggers} yellow).${qsofa}`);
+    } else {
+        lines.push((ew.news2Score == null ? `NEWS2: ${ew.news2Label}.` : `NEWS2: ${ew.news2Score} (${ew.news2Label}).`) + qsofa);
+    }
     for (const a of ew.alerts) lines.push(`! ${a.title}: ${a.detail}`);
     const op = r.opinion;
     if (op) {
@@ -681,8 +849,10 @@ function newCase() {
     $('#case-form').reset();
     clearErrors();
     setSelected($('#symptoms'), []);
+    setSelected($('#danger-signs'), []);
     setSelected($('#history'), []);
     syncPregnancy();
+    syncAge();
     state.lastCase = null;
     state.lastResult = null;
     state.chat = [];
@@ -705,15 +875,32 @@ function onResultAction(e) {
 // ── Init ────────────────────────────────────────────────────────────
 function init() {
     renderChips($('#symptoms'), SYMPTOMS);
+    renderChips($('#danger-signs'), DANGER_SIGNS);
     renderChips($('#history'), HISTORY);
 
     const select = $('#sample-select');
-    for (const s of SAMPLES) select.append(el('option', { value: s.id }, s.label));
+    const samples = el('optgroup', { label: 'Sample cases' });
+    for (const s of SAMPLES) samples.append(el('option', { value: s.id }, s.label));
+    select.append(samples);
+    renderRecentOptions();
     select.addEventListener('change', () => {
         const sample = SAMPLES.find(s => s.id === select.value);
-        if (sample) fill(structuredClone(sample.data));
+        if (sample) {
+            fill(structuredClone(sample.data));
+            return;
+        }
+        const recent = loadRecent().find(r => r.id === select.value);
+        if (recent) {
+            fill(structuredClone(recent.caseData));
+            state.lastCase = recent.caseData;
+            state.lastResult = recent.result;
+            state.chat = [];
+            renderResult(recent.caseData, recent.result);
+        }
     });
 
+    $('#age').addEventListener('input', syncAge);
+    $('#danger-signs').addEventListener('click', onChipClick);
     $('#symptoms').addEventListener('click', onChipClick);
     $('#history').addEventListener('click', onChipClick);
     $('#symptom-add').addEventListener('click', addCustomSymptom);
@@ -744,7 +931,36 @@ function init() {
     });
 
     $('#state-result').addEventListener('click', onResultAction);
+    setupAcknowledgement();
+    window.addEventListener('offline', () => showBanner('You are offline. The form is kept; submit again when you are back online.', 'warn'));
+    window.addEventListener('online', () => { showBanner(''); checkHealth(); });
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => { /* offline support is optional */ });
+    }
     checkHealth();
+}
+
+function setupAcknowledgement() {
+    const dialog = $('#ack');
+    let acknowledged = false;
+    try {
+        acknowledged = localStorage.getItem(ACK_KEY) === 'yes';
+    } catch {
+        // storage disabled: ask every visit
+    }
+    if (acknowledged || typeof dialog.showModal !== 'function') return;
+    const check = $('#ack-check');
+    const ok = $('#ack-ok');
+    check.addEventListener('change', () => { ok.disabled = !check.checked; });
+    dialog.addEventListener('cancel', e => e.preventDefault());
+    $('#ack-form').addEventListener('submit', () => {
+        try {
+            localStorage.setItem(ACK_KEY, 'yes');
+        } catch {
+            // ignore
+        }
+    });
+    dialog.showModal();
 }
 
 init();

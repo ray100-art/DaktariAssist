@@ -72,13 +72,27 @@ public record CaseRequest(
         return hasHistory("Pregnancy") || hasHistory("Pregnant");
     }
 
+    /** Within six weeks after giving birth. */
+    public boolean isPostpartum() {
+        return hasHistory("Postpartum");
+    }
+
+    /** Pregnant or postpartum: obstetric early-warning charts apply instead of NEWS2. */
+    public boolean isObstetric() {
+        return isPregnant() || isPostpartum();
+    }
+
+    public boolean isUnderFive() {
+        return age != null && age < 5;
+    }
+
     public boolean isAdult() {
         return age != null && age >= 16;
     }
 
-    @AssertTrue(message = "Pregnancy cannot be recorded for a male patient")
+    @AssertTrue(message = "Pregnancy or the postpartum period cannot be recorded for a male patient")
     public boolean isPregnancyConsistent() {
-        return sex != Sex.MALE || !isPregnant();
+        return sex != Sex.MALE || !isObstetric();
     }
 
     private static boolean containsIgnoreCase(List<String> items, String name) {

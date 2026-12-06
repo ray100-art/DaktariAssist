@@ -7,7 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Calculates NEWS2 (Royal College of Physicians, 2017), qSOFA and simple red-flag rules.
+ * Calculates NEWS2 (Royal College of Physicians, 2017) and qSOFA for adults, MEOWS and omqSOFA in
+ * pregnancy and the six weeks after birth, and red-flag rules including the WHO IMCI danger signs.
  * Everything here is deterministic, so these warnings appear even if the AI service is down.
  */
 @Service
@@ -15,12 +16,31 @@ public class EarlyWarningService {
 
     public EarlyWarning assess(CaseRequest request) {
         Vitals v = request.vitalsOrEmpty();
+        Consciousness level = effectiveConsciousness(request, v);
         List<VitalAlert> alerts = new ArrayList<>(redFlagRules(request, v));
-        alerts.sort(Comparator.comparing(VitalAlert::level));
+
+        if (request.isObstetric()) {
+            ObstetricWarning meows = meows(v, level);
+            // Obstetrically modified qSOFA (SOMANZ 2017): RR >= 25, systolic BP <= 90, altered mentation
+            int omq = 0;
+            if (v.respiratoryRate() != null && v.respiratoryRate() >= 25) omq++;
+            if (v.systolicBp() != null && v.systolicBp() <= 90) omq++;
+            if (level.isAltered()) omq++;
+            if (omq >= 2) {
+                alerts.add(crit("omqSOFA " + omq + " of 3",
+                        "If infection is suspected, an obstetrically modified qSOFA of 2 or more signals possible "
+                                + "maternal sepsis: assess urgently, take cultures and escalate early."));
+            }
+            alerts.sort(Comparator.comparing(VitalAlert::level));
+            News2Risk none = News2Risk.NOT_USED_IN_PREGNANCY;
+            return new EarlyWarning(null, none, none.label(), none.guidance(), List.of(), meows.missing(),
+                    meows, "omqSOFA", omq, omq >= 2, alerts);
+        }
 
         if (!request.isAdult()) {
+            alerts.sort(Comparator.comparing(VitalAlert::level));
             return new EarlyWarning(null, News2Risk.NOT_APPLICABLE, News2Risk.NOT_APPLICABLE.label(),
-                    News2Risk.NOT_APPLICABLE.guidance(), List.of(), List.of(), null, false, alerts);
+                    News2Risk.NOT_APPLICABLE.guidance(), List.of(), List.of(), null, null, null, false, alerts);
         }
 
         List<ScoreComponent> components = new ArrayList<>();
@@ -48,7 +68,6 @@ public class EarlyWarningService {
         } else {
             missing.add("Heart rate");
         }
-        Consciousness level = effectiveConsciousness(request, v);
         components.add(new ScoreComponent("Consciousness", level.label(), level.isAltered() ? 3 : 0));
         if (v.temperatureC() != null) {
             components.add(new ScoreComponent("Temperature", v.temperatureC() + " °C",
@@ -74,11 +93,11 @@ public class EarlyWarningService {
             alerts.add(new VitalAlert(AlertLevel.CRITICAL, "qSOFA " + qsofa + " of 3",
                     "If infection is suspected, qSOFA ≥ 2 signals a high risk of poor outcome: "
                             + "assess for sepsis, check lactate if available, and escalate early."));
-            alerts.sort(Comparator.comparing(VitalAlert::level));
         }
+        alerts.sort(Comparator.comparing(VitalAlert::level));
 
         return new EarlyWarning(total, risk, risk.label(), risk.guidance(), components, missing,
-                qsofa, qsofa >= 2, alerts);
+                null, "qSOFA", qsofa, qsofa >= 2, alerts);
     }
 
     // ── NEWS2 scoring tables ──────────────────────────────────────────────
@@ -123,6 +142,94 @@ public class EarlyWarningService {
         if (r <= 38.0) return 0;
         if (r <= 39.0) return 1;
         return 2;
+    }
+
+    // ── MEOWS (CEMACH 2007; Singh et al., Anaesthesia 2012) ─────────────────
+
+    static ObstetricWarning meows(Vitals v, Consciousness level) {
+        List<TriggerComponent> components = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        if (v.temperatureC() != null) {
+            components.add(new TriggerComponent("Temperature", v.temperatureC() + " °C", meowsTemperature(v.temperatureC())));
+        } else {
+            missing.add("Temperature");
+        }
+        if (v.systolicBp() != null) {
+            components.add(new TriggerComponent("Systolic BP", v.systolicBp() + " mmHg", meowsSystolic(v.systolicBp())));
+            components.add(new TriggerComponent("Diastolic BP", v.diastolicBp() + " mmHg", meowsDiastolic(v.diastolicBp())));
+        } else {
+            missing.add("Blood pressure");
+        }
+        if (v.heartRate() != null) {
+            components.add(new TriggerComponent("Heart rate", v.heartRate() + " bpm", meowsHeartRate(v.heartRate())));
+        } else {
+            missing.add("Heart rate");
+        }
+        if (v.respiratoryRate() != null) {
+            components.add(new TriggerComponent("Respiratory rate", v.respiratoryRate() + " /min",
+                    meowsRespiratoryRate(v.respiratoryRate())));
+        } else {
+            missing.add("Respiratory rate");
+        }
+        if (v.spo2() != null) {
+            components.add(new TriggerComponent("SpO₂", v.spo2() + "%", meowsSpo2(v.spo2())));
+        } else {
+            missing.add("SpO₂");
+        }
+        components.add(new TriggerComponent("Consciousness", level.label(), meowsConsciousness(level)));
+
+        int red = (int) components.stream().filter(c -> c.flag() == TriggerFlag.RED).count();
+        int yellow = (int) components.stream().filter(c -> c.flag() == TriggerFlag.YELLOW).count();
+        ObstetricRisk risk;
+        if (red >= 1 || yellow >= 2) risk = ObstetricRisk.TRIGGERED;
+        else if (yellow == 1) risk = ObstetricRisk.WATCH;
+        else if (!missing.isEmpty()) risk = ObstetricRisk.INCOMPLETE;
+        else risk = ObstetricRisk.NO_TRIGGER;
+        return new ObstetricWarning(red, yellow, risk, risk.label(), risk.guidance(), components, missing);
+    }
+
+    static TriggerFlag meowsTemperature(double t) {
+        double r = Math.round(t * 10) / 10.0;
+        if (r < 35.0 || r >= 38.0) return TriggerFlag.RED;
+        if (r < 36.0) return TriggerFlag.YELLOW;
+        return TriggerFlag.NONE;
+    }
+
+    static TriggerFlag meowsSystolic(int sbp) {
+        if (sbp < 90 || sbp >= 160) return TriggerFlag.RED;
+        if (sbp <= 100 || sbp >= 150) return TriggerFlag.YELLOW;
+        return TriggerFlag.NONE;
+    }
+
+    static TriggerFlag meowsDiastolic(int dbp) {
+        if (dbp > 100) return TriggerFlag.RED;
+        if (dbp >= 90) return TriggerFlag.YELLOW;
+        return TriggerFlag.NONE;
+    }
+
+    static TriggerFlag meowsHeartRate(int hr) {
+        if (hr < 40 || hr > 120) return TriggerFlag.RED;
+        if (hr <= 50 || hr >= 100) return TriggerFlag.YELLOW;
+        return TriggerFlag.NONE;
+    }
+
+    static TriggerFlag meowsRespiratoryRate(int rr) {
+        if (rr < 10 || rr > 30) return TriggerFlag.RED;
+        if (rr >= 21) return TriggerFlag.YELLOW;
+        return TriggerFlag.NONE;
+    }
+
+    static TriggerFlag meowsSpo2(int spo2) {
+        return spo2 < 95 ? TriggerFlag.RED : TriggerFlag.NONE;
+    }
+
+    /** Responds only to pain or unresponsive is red; voice or new confusion is yellow. */
+    static TriggerFlag meowsConsciousness(Consciousness level) {
+        return switch (level) {
+            case PAIN, UNRESPONSIVE -> TriggerFlag.RED;
+            case VOICE, NEW_CONFUSION -> TriggerFlag.YELLOW;
+            case ALERT -> TriggerFlag.NONE;
+        };
     }
 
     static News2Risk band(int total, boolean anySingleThree) {
@@ -220,7 +327,82 @@ public class EarlyWarningService {
         if (r.hasSymptom("Jaundice") && fever) {
             out.add(warn("Fever with jaundice", "Consider severe malaria, hepatitis, leptospirosis or cholangitis."));
         }
+
+        if (r.isObstetric()) {
+            if (r.hasSymptom("Convulsions")) {
+                out.add(crit("Convulsions in pregnancy or after birth",
+                        "Treat as eclampsia until proven otherwise: protect the airway and follow the national eclampsia protocol."));
+            }
+            if (r.hasSymptom("Bleeding")) {
+                out.add(crit(r.isPregnant() ? "Bleeding in pregnancy" : "Bleeding after birth",
+                        "Assess blood loss and haemodynamic status now; consider placental causes or postpartum haemorrhage."));
+            }
+            if (r.hasSymptom("Headache") && v.systolicBp() == null) {
+                out.add(warn("Blood pressure not recorded", "Headache in pregnancy or after birth can be pre-eclampsia: measure BP and check urine protein."));
+            }
+            if (fever && r.isPostpartum()) {
+                out.add(warn("Fever after childbirth", "Consider puerperal sepsis, endometritis, mastitis, urinary infection and malaria."));
+            }
+        }
+
+        if (r.isUnderFive()) {
+            List<String> danger = new ArrayList<>();
+            if (r.hasSymptom("Unable to drink")) danger.add("unable to drink or breastfeed");
+            if (r.hasSymptom("Vomits everything")) danger.add("vomits everything");
+            if (r.hasSymptom("Convulsions")) danger.add("convulsions");
+            if (r.hasSymptom("Lethargic") || level != Consciousness.ALERT) danger.add("lethargic or unconscious");
+            if (!danger.isEmpty()) {
+                out.add(crit("IMCI general danger sign",
+                        capitalise(String.join(", ", danger)) + ": very severe disease. Give pre-referral treatment "
+                                + "and refer urgently, as in the IMCI chart booklet."));
+            }
+            if (r.hasSymptom("Stridor")) {
+                out.add(crit("Stridor in a calm child", "A sign of severe pneumonia or very severe disease: refer urgently."));
+            }
+            if (r.hasSymptom("Chest indrawing")) {
+                out.add(warn("Chest indrawing", "Classify as pneumonia (IMCI 2014); severe pneumonia if there is any danger "
+                        + "sign or SpO₂ below 90%."));
+            }
+        }
+
+        Double glucose = v.bloodGlucoseMmol();
+        if (glucose != null) {
+            if (glucose < 3.0) {
+                out.add(crit("Hypoglycaemia", "Blood glucose " + glucose + " mmol/L: give glucose now, recheck, and look for a "
+                        + "cause such as sepsis, severe malaria or medication."));
+            } else if (glucose < 3.9) {
+                out.add(warn("Low blood glucose", "Blood glucose " + glucose + " mmol/L: treat if symptomatic and recheck."));
+            } else if (glucose >= 20.0) {
+                out.add(crit("Severe hyperglycaemia", "Blood glucose " + glucose + " mmol/L: check ketones and hydration; "
+                        + "consider DKA or a hyperosmolar state."));
+            } else if (glucose >= 11.1) {
+                out.add(warn("Raised blood glucose", "Blood glucose " + glucose + " mmol/L: "
+                        + (r.hasHistory("Diabetes") ? "poorly controlled diabetes; look for infection or a missed treatment."
+                                                    : "with symptoms this suggests diabetes; confirm and check ketones.")));
+            }
+        } else if (level != Consciousness.ALERT || r.hasSymptom("Convulsions")) {
+            out.add(info("Blood glucose not recorded", "Check glucose in anyone with altered consciousness or convulsions."));
+        }
+
+        Double muac = v.muacCm();
+        if (muac != null) {
+            if (r.isUnderFive()) {
+                if (muac < 11.5) {
+                    out.add(crit("Severe acute malnutrition", "MUAC " + muac + " cm (< 11.5): assess for complications and "
+                            + "manage as severe acute malnutrition. MUAC cut-offs apply from 6 to 59 months."));
+                } else if (muac < 12.5) {
+                    out.add(warn("Moderate acute malnutrition", "MUAC " + muac + " cm (11.5–12.4): enrol in supplementary "
+                            + "feeding. MUAC cut-offs apply from 6 to 59 months."));
+                }
+            } else if (r.isObstetric() && muac < 23.0) {
+                out.add(warn("Maternal undernutrition", "MUAC " + muac + " cm (< 23): refer for nutrition support."));
+            }
+        }
         return out;
+    }
+
+    private static String capitalise(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     private static String bp(Vitals v) {

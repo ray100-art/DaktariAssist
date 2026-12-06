@@ -10,7 +10,9 @@ public enum News2Risk {
             + "and consider referral to a higher level of care."),
     INCOMPLETE("Incomplete", "Record all observations to calculate a full NEWS2 score."),
     NOT_APPLICABLE("Not applicable", "NEWS2 is validated for adults aged 16 and over. "
-            + "Use a paediatric early-warning tool for children.");
+            + "Use a paediatric early-warning tool for children."),
+    NOT_USED_IN_PREGNANCY("Not used in pregnancy", "NEWS2 is not validated in pregnancy or the six weeks "
+            + "after birth. The obstetric early-warning chart (MEOWS) is used instead.");
 
     private final String label;
     private final String guidance;

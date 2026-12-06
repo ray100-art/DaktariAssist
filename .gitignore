@@ -34,3 +34,6 @@ build/
 
 ### Local secrets ###
 .env
+
+### Evaluation output ###
+eval/last-report.json

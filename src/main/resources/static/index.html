@@ -7,6 +7,8 @@
     <meta name="description" content="Decision support for Kenyan clinicians: NEWS2 and qSOFA early-warning scores, rule-based red flags and an AI second opinion on a proposed diagnosis.">
     <meta name="theme-color" content="#0b4f6c">
     <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/img/icon-192.png">
+    <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/css/app.css">
     <script src="/js/app.js" type="module"></script>
 </head>
@@ -48,6 +50,8 @@
         </div>
     </div>
 </header>
+
+<div class="banner" id="banner" role="status" hidden></div>
 
 <main class="layout">
 
@@ -116,6 +120,10 @@
                     </div>
                     <p class="field-error" data-for="symptoms"></p>
                 </div>
+                <div class="field" id="danger-field" hidden>
+                    <span class="label" id="danger-label">IMCI danger signs <span class="muted">(children under 5)</span></span>
+                    <div class="chips chips-danger" id="danger-signs" role="group" aria-labelledby="danger-label"></div>
+                </div>
             </fieldset>
 
             <fieldset>
@@ -161,6 +169,21 @@
                             <option value="pain">Responds to pain</option>
                             <option value="unresponsive">Unresponsive</option>
                         </select>
+                    </div>
+                    <div class="field">
+                        <label for="bloodGlucoseMmol">Blood glucose</label>
+                        <div class="input-unit"><input id="bloodGlucoseMmol" type="number" inputmode="decimal" step="0.1" min="0.5" max="50"><span>mmol/L</span></div>
+                        <p class="field-error" data-for="vitals.bloodGlucoseMmol"></p>
+                    </div>
+                    <div class="field">
+                        <label for="weightKg">Weight</label>
+                        <div class="input-unit"><input id="weightKg" type="number" inputmode="decimal" step="0.1" min="0.3" max="300"><span>kg</span></div>
+                        <p class="field-error" data-for="vitals.weightKg"></p>
+                    </div>
+                    <div class="field">
+                        <label for="muacCm">MUAC</label>
+                        <div class="input-unit"><input id="muacCm" type="number" inputmode="decimal" step="0.1" min="5" max="50"><span>cm</span></div>
+                        <p class="field-error" data-for="vitals.muacCm"></p>
                     </div>
                 </div>
             </fieldset>
@@ -217,7 +240,7 @@
         <div class="card loading-state" id="state-loading" hidden>
             <div class="spinner" aria-hidden="true"></div>
             <p><strong>Reviewing the clinical picture…</strong></p>
-            <p class="muted small">This usually takes a few seconds.</p>
+            <p class="muted small" id="loading-note">This usually takes a few seconds.</p>
         </div>
 
         <div id="state-result" hidden></div>
@@ -226,8 +249,26 @@
 
 <footer class="footer">
     <p>DaktariAssist is decision support, not a medical device. It has not been clinically validated; clinical judgement rests with the treating clinician.</p>
-    <p class="muted small">NEWS2 © Royal College of Physicians 2017 · qSOFA from Sepsis-3 · Fast-breathing thresholds from WHO IMCI.</p>
+    <p class="muted small">NEWS2 © Royal College of Physicians 2017 · MEOWS (CEMACH 2007) · qSOFA from Sepsis-3, omqSOFA (SOMANZ 2017) · WHO IMCI.</p>
+    <p class="small"><a href="/privacy.html">About, privacy and terms</a> · <a href="https://github.com/ray100-art/DaktariAssist" rel="noopener">Source code</a></p>
 </footer>
+
+<dialog class="ack" id="ack" aria-labelledby="ack-title">
+    <form method="dialog" id="ack-form">
+        <svg class="empty-mark" aria-hidden="true"><use href="#i-logo"/></svg>
+        <h2 id="ack-title">Before you start</h2>
+        <ul class="ack-list">
+            <li>DaktariAssist is <strong>decision support for clinicians</strong>, not a diagnosis. It has not been clinically validated, and the AI can be wrong.</li>
+            <li><strong>Do not enter identifiers</strong>: no names, phone numbers, ID or hospital numbers.</li>
+            <li>Case details are sent to an AI service (Groq, USA) to produce the opinion. Nothing is stored on our server.</li>
+        </ul>
+        <label class="check"><input type="checkbox" id="ack-check" required> I am a health worker and I understand</label>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="ack-ok" disabled>Continue</button>
+            <a class="btn btn-ghost" href="/privacy.html">Read more</a>
+        </div>
+    </form>
+</dialog>
 
 <template id="tpl-chat-turn">
     <div class="turn"><span class="turn-who"></span><p class="turn-text"></p></div>

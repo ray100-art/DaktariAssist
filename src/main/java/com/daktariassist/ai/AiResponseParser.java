@@ -118,7 +118,7 @@ public class AiResponseParser {
 
     private static String clean(String s) {
         if (s == null) return "";
-        String t = s.strip().replaceAll("\\s+", " ");
+        String t = ClinicalTextGuard.clean(s).replaceAll("\\s+", " ");
         if (t.equalsIgnoreCase("null") || t.equalsIgnoreCase("n/a")) return "";
         return t.length() > MAX_TEXT ? t.substring(0, MAX_TEXT - 1) + "…" : t;
     }

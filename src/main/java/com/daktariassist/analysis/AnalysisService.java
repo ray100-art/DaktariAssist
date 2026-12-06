@@ -4,6 +4,7 @@ import com.daktariassist.ai.AiClient;
 import com.daktariassist.ai.AiResponseParser;
 import com.daktariassist.ai.AiUnavailableException;
 import com.daktariassist.ai.ChatMessage;
+import com.daktariassist.ai.ClinicalTextGuard;
 import com.daktariassist.ai.PromptBuilder;
 import com.daktariassist.clinical.CaseRequest;
 import com.daktariassist.clinical.EarlyWarning;
@@ -64,7 +65,7 @@ public class AnalysisService {
         }
         messages.add(ChatMessage.user("<question>" + PromptBuilder.safeText(request.question()) + "</question>"));
 
-        String answer = ai.complete(messages, false).strip();
+        String answer = ClinicalTextGuard.clean(ai.complete(messages, false));
         if (answer.length() > MAX_ANSWER) {
             answer = answer.substring(0, MAX_ANSWER - 1) + "…";
         }

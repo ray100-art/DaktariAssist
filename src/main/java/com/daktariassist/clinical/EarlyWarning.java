@@ -11,8 +11,10 @@ import java.util.List;
  * @param news2Guidance   suggested clinical response for the band
  * @param news2Components per-parameter breakdown
  * @param missing         observations needed for a complete score
+ * @param obstetric       MEOWS chart when the patient is pregnant or postpartum, otherwise null
+ * @param qsofaName       "qSOFA", or "omqSOFA" (obstetrically modified) in pregnancy
  * @param qsofaScore      quick SOFA score (0–3), or null for children
- * @param qsofaPositive   true when qSOFA is 2 or more
+ * @param qsofaPositive   true when the score is 2 or more
  * @param alerts          rule-based red flags, most severe first
  */
 public record EarlyWarning(
@@ -22,6 +24,8 @@ public record EarlyWarning(
         String news2Guidance,
         List<ScoreComponent> news2Components,
         List<String> missing,
+        ObstetricWarning obstetric,
+        String qsofaName,
         Integer qsofaScore,
         boolean qsofaPositive,
         List<VitalAlert> alerts
