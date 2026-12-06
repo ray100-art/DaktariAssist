@@ -4,6 +4,7 @@ services:
     name: daktariassist
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /actuator/health
     autoDeploy: true
     envVars:
