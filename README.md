@@ -14,6 +14,12 @@ in two layers:
 
 It does not replace the clinician.
 
+**Live:** https://daktariassist.onrender.com (free hosting: the first visit after a quiet spell takes up to a minute)
+
+| Early warning and safety alerts | AI second opinion | Pregnancy: MEOWS chart |
+|---|---|---|
+| ![Early warning](docs/early-warning.jpg) | ![Second opinion](docs/second-opinion.jpg) | ![MEOWS](docs/obstetric-meows.jpg) |
+
 ## Features
 
 **Early warning (rule-based)**

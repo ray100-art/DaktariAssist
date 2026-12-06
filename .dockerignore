@@ -6,3 +6,4 @@ target/
 *.iml
 .env
 README.md
+docs/
