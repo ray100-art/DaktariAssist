@@ -1,0 +1,37 @@
+name: AI evaluation
+
+# Run by hand from the Actions tab: checks the live AI against 20 clinical cases.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Server to evaluate
+        default: https://daktariassist.onrender.com
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Wake the server
+        env:
+          BASE: ${{ inputs.base }}
+        run: curl -fsS --retry 10 --retry-delay 10 --retry-all-errors --max-time 90 "$BASE/api/health"
+      - name: Evaluate
+        env:
+          BASE: ${{ inputs.base }}
+        run: python eval/run_eval.py --base "$BASE"
+      - name: Upload replies
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: eval/last-report.json

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Service
 public class AnalysisService {
@@ -54,6 +55,14 @@ public class AnalysisService {
         return new AnalysisResponse(ew, opinion, error, ai.modelName(), Instant.now(), AnalysisResponse.DISCLAIMER);
     }
 
+    private static final Pattern DOSE_QUESTION = Pattern.compile(
+            "\\b(dose|doses|dosage|dosing|how much|how many|mg|ml|per kg|/kg|regimen|units)\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    static boolean asksForDose(String question) {
+        return question != null && DOSE_QUESTION.matcher(question).find();
+    }
+
     public FollowupResponse followup(FollowupRequest request) {
         EarlyWarning ew = earlyWarning.assess(request.caseData());
         List<ChatMessage> messages = new ArrayList<>();
@@ -63,7 +72,13 @@ public class AnalysisService {
         for (ChatTurn turn : request.historyOrEmpty()) {
             messages.add(new ChatMessage(turn.role(), turn.content()));
         }
-        messages.add(ChatMessage.user("<question>" + PromptBuilder.safeText(request.question()) + "</question>"));
+        String question = "<question>" + PromptBuilder.safeText(request.question()) + "</question>";
+        if (asksForDose(request.question())) {
+            question += "\n(This asks about dosing. Do not write any number with a unit. Say that the dose, volume and "
+                    + "frequency must be taken from the Kenya Ministry of Health guideline or the facility protocol, "
+                    + "then give everything else that is useful: which drug or fluid, route, urgency and monitoring.)";
+        }
+        messages.add(ChatMessage.user(question));
 
         String answer = ClinicalTextGuard.clean(ai.complete(messages, false));
         if (answer.length() > MAX_ANSWER) {
