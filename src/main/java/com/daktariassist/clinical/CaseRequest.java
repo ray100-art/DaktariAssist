@@ -40,7 +40,6 @@ public record CaseRequest(
         @Size(max = 1000, message = "Additional notes must be at most 1000 characters")
         String additionalNotes,
 
-        @NotBlank(message = "Proposed diagnosis is required")
         @Size(max = 200, message = "Proposed diagnosis must be at most 200 characters")
         String proposedDiagnosis,
 

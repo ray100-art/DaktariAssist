@@ -54,16 +54,19 @@ public class PromptBuilder {
             }
 
             RATING (apply in this order):
-            - red: a CRITICAL rule-based alert, or the picture, points to a condition that is more
-              dangerous than the proposed diagnosis and must be treated or excluded first (for example
-              meningitis, sepsis, eclampsia, severe pneumonia), or the picture does not fit the
-              proposed diagnosis.
+            When a proposed diagnosis IS given:
+            - red: a CRITICAL rule-based alert, or the picture points to a condition more dangerous
+              than the proposed diagnosis that must be treated or excluded first (e.g. meningitis,
+              sepsis, eclampsia, severe pneumonia), or the picture does not fit the proposed diagnosis.
             - amber: the proposed diagnosis is possible, but other conditions should be ruled out.
             - green: the proposed diagnosis fits the picture well and no more dangerous condition is
               suggested.
+            When NO proposed diagnosis is given, use the rating to indicate urgency:
+            - red: clinical picture suggests a potentially life-threatening condition.
+            - amber: picture is concerning; further workup needed before a safe diagnosis can be made.
+            - green: picture is reassuring; common or benign causes are most likely.
             The title and description must agree with the rating: if your description says a more
-            serious condition is likely or must be ruled out first (for example acute coronary
-            syndrome in a patient labelled "gastritis"), the rating MUST be red, not amber.
+            serious condition is likely or must be ruled out first, the rating MUST be red, not amber.
             """;
 
     public static final String FOLLOWUP_SYSTEM_PROMPT = """
@@ -147,7 +150,11 @@ public class PromptBuilder {
 
         if (!c.historyOrEmpty().isEmpty()) sb.append("History: ").append(join(c.historyOrEmpty())).append('\n');
         if (has(c.additionalNotes())) sb.append("Notes: ").append(safe(c.additionalNotes())).append('\n');
-        sb.append("Clinician's proposed diagnosis: ").append(safe(c.proposedDiagnosis())).append('\n');
+        if (has(c.proposedDiagnosis())) {
+            sb.append("Clinician's proposed diagnosis: ").append(safe(c.proposedDiagnosis())).append('\n');
+        } else {
+            sb.append("Clinician's proposed diagnosis: none given — provide a general clinical impression.\n");
+        }
         return sb.toString();
     }
 

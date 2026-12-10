@@ -279,7 +279,6 @@ function validate(c) {
     if (c.age != null && !Number.isInteger(c.age)) errors.age = 'Age must be a whole number of years';
     if (!c.sex) errors.sex = 'Sex is required';
     if (!c.chiefComplaint) errors.chiefComplaint = 'Chief complaint is required';
-    if (!c.proposedDiagnosis) errors.proposedDiagnosis = 'Proposed diagnosis is required';
 
     const v = c.vitals;
     range('vitals.temperatureC', v.temperatureC, 25, 45, 'Temperature', ' °C');
@@ -549,7 +548,7 @@ function renderOpinion(op, proposed) {
     frag.push(el('section', { class: `verdict verdict-${op.consistency}` },
         icon(verdictIcon),
         el('div', {},
-            el('p', { class: 'verdict-label' }, `Your diagnosis: ${proposed}`),
+            proposed ? el('p', { class: 'verdict-label' }, `Your diagnosis: ${proposed}`) : null,
             el('p', { class: 'verdict-title' }, op.consistencyTitle),
             op.consistencyDescription ? el('p', { class: 'verdict-desc' }, op.consistencyDescription) : null)));
 
@@ -724,7 +723,7 @@ function renderRecentOptions() {
     for (const r of recent) {
         const c = r.caseData;
         const time = new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        group.append(el('option', { value: r.id }, `${time} · ${c.age} y ${c.sex} · ${c.proposedDiagnosis}`));
+        group.append(el('option', { value: r.id }, `${time} · ${c.age} y ${c.sex} · ${c.proposedDiagnosis || c.chiefComplaint}`));
     }
     select.append(group);
 }
@@ -796,7 +795,7 @@ function summaryText() {
     if (v.weightKg != null) measures.push(`Wt ${v.weightKg} kg`);
     if (v.muacCm != null) measures.push(`MUAC ${v.muacCm} cm`);
     if (measures.length) lines.push(`Measurements: ${measures.join(', ')}.`);
-    lines.push(`Proposed diagnosis: ${c.proposedDiagnosis}.`);
+    if (c.proposedDiagnosis) lines.push(`Proposed diagnosis: ${c.proposedDiagnosis}.`);
     const qsofa = ew.qsofaScore != null ? ` ${ew.qsofaName} ${ew.qsofaScore}/3.` : '';
     if (ew.obstetric) {
         lines.push(`MEOWS: ${ew.obstetric.label} (${ew.obstetric.redTriggers} red, ${ew.obstetric.yellowTriggers} yellow).${qsofa}`);
