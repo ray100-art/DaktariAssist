@@ -3,6 +3,7 @@ package com.daktariassist.web;
 import com.daktariassist.ai.AiClient;
 import com.daktariassist.analysis.AnalysisResponse;
 import com.daktariassist.analysis.AnalysisService;
+import com.daktariassist.analysis.ChatRequest;
 import com.daktariassist.analysis.FollowupRequest;
 import com.daktariassist.analysis.FollowupResponse;
 import com.daktariassist.clinical.CaseRequest;
@@ -36,6 +37,12 @@ public class AnalysisController {
     @PostMapping("/analyse")
     public AnalysisResponse analyse(@Valid @RequestBody CaseRequest request) {
         return analysis.analyse(request);
+    }
+
+    /** Free-text chat: describe a patient or ask a question without filling in the case form. */
+    @PostMapping("/chat")
+    public FollowupResponse chat(@Valid @RequestBody ChatRequest request) {
+        return analysis.chat(request);
     }
 
     /** A follow-up question about a case already analysed. */

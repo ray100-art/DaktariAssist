@@ -119,6 +119,7 @@ const state = {
     lastCase: null,
     lastResult: null,
     chat: [],          // [{role, content}]
+    free: [],          // chat mode turns, [{role, content}]
     busy: false,
 };
 
@@ -871,6 +872,148 @@ function onResultAction(e) {
     }
 }
 
+// ── Chat mode: free text, no case form ──────────────────────────────
+// For problems that don't fit the observations (a rash, an eye, a question about referral):
+// the clinician writes in their own words. Kept in this tab only (sessionStorage).
+const FREE_KEY = 'daktari.chat.v1';
+const MAX_FREE_TURNS = 20; // the server accepts at most 20 earlier turns
+const CHAT_EXAMPLES = [
+    'Adult with a painful red eye and blurred vision for two days. What should I consider?',
+    '6-year-old with an itchy rash between the fingers, worse at night. Siblings are itching too.',
+    'Elderly man, sudden confusion since this morning, no fever. What do I check first?',
+    'When should I refer a child with suspected rheumatic heart disease?',
+];
+
+function loadFreeChat() {
+    try {
+        return JSON.parse(sessionStorage.getItem(FREE_KEY)) ?? [];
+    } catch {
+        return [];
+    }
+}
+
+function saveFreeChat() {
+    try {
+        sessionStorage.setItem(FREE_KEY, JSON.stringify(state.free));
+    } catch {
+        // storage full or disabled: the chat still works for this page
+    }
+}
+
+function setMode(mode, { focus = false } = {}) {
+    const chat = mode === 'chat';
+    for (const b of document.querySelectorAll('.mode')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    $('#chat-page').hidden = !chat;
+    $('.layout').classList.toggle('chat-mode', chat);
+    $('.skip-link').setAttribute('href', chat ? '#free-input' : '#case-form');
+    $('.skip-link').textContent = chat ? 'Skip to the chat' : 'Skip to the case form';
+    history.replaceState(null, '', chat ? '#chat' : location.pathname + location.search);
+    if (chat) {
+        renderFreeChat();
+        if (focus) $('#free-input').focus();
+    }
+}
+
+function renderFreeChat() {
+    const log = $('#free-log');
+    log.replaceChildren();
+    for (const turn of state.free) appendTurn(log, turn.role, turn.content);
+    $('#free-suggest').hidden = state.free.length > 0;
+}
+
+function freeError(message) {
+    const input = $('#free-input');
+    $('#free-error').textContent = message;
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+}
+
+async function onFreeSubmit(e) {
+    e.preventDefault();
+    const input = $('#free-input');
+    const send = $('#free-send');
+    const message = input.value.trim();
+    if (send.disabled) return;
+    if (!message) {
+        freeError('Write your question or describe the patient first.');
+        input.focus();
+        return;
+    }
+    const hit = IDENTIFIER_PATTERNS.find(([re]) => re.test(message));
+    if (hit) {
+        freeError(`This looks like ${hit[1]}. Remove patient identifiers before sending.`);
+        input.focus();
+        return;
+    }
+    freeError('');
+
+    const log = $('#free-log');
+    $('#free-suggest').hidden = true;
+    appendTurn(log, 'user', message);
+    input.value = '';
+    input.disabled = true;
+    send.disabled = true;
+    const pending = appendTurn(log, 'assistant', 'Thinking…');
+    const slow = setTimeout(() => {
+        $('.turn-text', pending).textContent = 'Thinking… The server may be waking up, which can take up to a minute.';
+    }, 8000);
+    try {
+        const res = await api('/api/chat', {
+            history: state.free.slice(-MAX_FREE_TURNS).map(t => ({ role: t.role, content: t.content.slice(0, 2000) })),
+            message,
+        });
+        pending.remove();
+        appendTurn(log, 'assistant', res.answer);
+        state.free.push({ role: 'user', content: message }, { role: 'assistant', content: res.answer });
+        saveFreeChat();
+    } catch (err) {
+        pending.remove();
+        appendTurn(log, 'assistant', err.message, 'turn-error');
+        input.value = message;
+    } finally {
+        clearTimeout(slow);
+        input.disabled = false;
+        send.disabled = false;
+        input.focus();
+    }
+}
+
+function newFreeChat() {
+    state.free = [];
+    saveFreeChat();
+    freeError('');
+    $('#free-input').value = '';
+    renderFreeChat();
+    $('#free-input').focus();
+}
+
+function setupFreeChat() {
+    state.free = loadFreeChat();
+    const suggest = $('#free-suggest');
+    for (const text of CHAT_EXAMPLES) {
+        const b = el('button', { type: 'button' }, text);
+        b.addEventListener('click', () => {
+            $('#free-input').value = text;
+            freeError('');
+            $('#free-input').focus();
+        });
+        suggest.append(b);
+    }
+    $('#free-form').addEventListener('submit', onFreeSubmit);
+    $('#free-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            $('#free-form').requestSubmit();
+        }
+    });
+    $('#free-input').addEventListener('input', () => { if ($('#free-error').textContent) freeError(''); });
+    $('#free-new').addEventListener('click', newFreeChat);
+    for (const b of document.querySelectorAll('[data-mode]')) {
+        b.addEventListener('click', () => setMode(b.dataset.mode, { focus: b.dataset.mode === 'chat' }));
+    }
+    if (location.hash === '#chat') setMode('chat');
+}
+
 // ── Init ────────────────────────────────────────────────────────────
 function init() {
     renderChips($('#symptoms'), SYMPTOMS);
@@ -930,6 +1073,7 @@ function init() {
     });
 
     $('#state-result').addEventListener('click', onResultAction);
+    setupFreeChat();
     setupAcknowledgement();
     window.addEventListener('offline', () => showBanner('You are offline. The form is kept; submit again when you are back online.', 'warn'));
     window.addEventListener('online', () => { showBanner(''); checkHealth(); });

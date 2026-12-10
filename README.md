@@ -50,6 +50,11 @@ It does not replace the clinician.
 - **Evaluated** against 20 realistic Kenyan cases (see [`eval/`](eval)).
 - An answer to the clinician's own question, if one was asked.
 - **Follow-up chat** about the same patient, with the conversation kept as context.
+- **Chat mode, no form needed.** Many problems (a rash, a red eye, a referral question) don't
+  need blood pressure, glucose or the other observations. The clinician describes the patient
+  in their own words, or asks any clinical question, and gets likely and dangerous causes, what
+  to check next, tests, initial management and when to refer. The same no-dose guard and
+  identifier checks apply; early-warning scores are only calculated from the case form.
 
 **Interface**
 - Accessible form: labelled fields, keyboard-friendly symptom and history chips, inline
@@ -103,6 +108,7 @@ checks and an `opinionError` message, so the clinician always gets the safety la
 |---|---|---|
 | `POST` | `/api/analyse` | Early-warning checks plus the AI second opinion |
 | `POST` | `/api/followup` | A follow-up question about an analysed case |
+| `POST` | `/api/chat` | Free-text chat with no case form: `{"message": "…", "history": [{"role", "content"}]}` |
 | `GET` | `/api/health` | Status, whether the AI key is configured, model name |
 | `GET` | `/actuator/health` | Liveness/readiness for the hosting platform |
 

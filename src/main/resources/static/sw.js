@@ -1,6 +1,6 @@
 // DaktariAssist service worker: makes the app installable and keeps the page shell available offline.
 // Network first for everything, so a new deployment is picked up at once; API calls are never cached.
-const CACHE = 'daktari-shell-v2';
+const CACHE = 'daktari-shell-v3';
 const SHELL = ['/', '/index.html', '/css/app.css', '/js/app.js', '/img/favicon.svg', '/privacy.html', '/manifest.json'];
 
 self.addEventListener('install', event => {

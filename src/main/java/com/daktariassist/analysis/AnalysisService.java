@@ -23,6 +23,7 @@ public class AnalysisService {
 
     private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
     private static final int MAX_ANSWER = 2000;
+    private static final int MAX_CHAT_ANSWER = 3000;
 
     private final EarlyWarningService earlyWarning;
     private final AiClient ai;
@@ -72,18 +73,38 @@ public class AnalysisService {
         for (ChatTurn turn : request.historyOrEmpty()) {
             messages.add(new ChatMessage(turn.role(), turn.content()));
         }
-        String question = "<question>" + PromptBuilder.safeText(request.question()) + "</question>";
-        if (asksForDose(request.question())) {
+        messages.add(ChatMessage.user(questionMessage(request.question())));
+        return new FollowupResponse(clip(ClinicalTextGuard.clean(ai.complete(messages, false)), MAX_ANSWER), ai.modelName());
+    }
+
+    /** Free-text chat with no case form, for problems that don't fit the structured observations. */
+    public FollowupResponse chat(ChatRequest request) {
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(ChatMessage.system(PromptBuilder.CHAT_SYSTEM_PROMPT));
+        for (ChatTurn turn : request.historyOrEmpty()) {
+            messages.add("user".equals(turn.role())
+                    ? ChatMessage.user("<question>" + PromptBuilder.safeText(turn.content()) + "</question>")
+                    : ChatMessage.assistant(turn.content()));
+        }
+        messages.add(ChatMessage.user(questionMessage(request.message())));
+        long started = System.nanoTime();
+        String answer = clip(ClinicalTextGuard.clean(ai.complete(messages, false)), MAX_CHAT_ANSWER);
+        // Log timing only: never log what the clinician wrote
+        log.info("Chat reply in {} ms (turns={})", (System.nanoTime() - started) / 1_000_000, request.historyOrEmpty().size());
+        return new FollowupResponse(answer, ai.modelName());
+    }
+
+    private static String questionMessage(String text) {
+        String question = "<question>" + PromptBuilder.safeText(text) + "</question>";
+        if (asksForDose(text)) {
             question += "\n(This asks about dosing. Do not write any number with a unit. Say that the dose, volume and "
                     + "frequency must be taken from the Kenya Ministry of Health guideline or the facility protocol, "
                     + "then give everything else that is useful: which drug or fluid, route, urgency and monitoring.)";
         }
-        messages.add(ChatMessage.user(question));
+        return question;
+    }
 
-        String answer = ClinicalTextGuard.clean(ai.complete(messages, false));
-        if (answer.length() > MAX_ANSWER) {
-            answer = answer.substring(0, MAX_ANSWER - 1) + "…";
-        }
-        return new FollowupResponse(answer, ai.modelName());
+    private static String clip(String answer, int max) {
+        return answer.length() > max ? answer.substring(0, max - 1) + "…" : answer;
     }
 }

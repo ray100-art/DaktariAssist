@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DaktariAssist — AI clinical second opinion</title>
-    <meta name="description" content="Decision support for Kenyan clinicians: NEWS2 and qSOFA early-warning scores, rule-based red flags and an AI second opinion on a proposed diagnosis.">
+    <meta name="description" content="Decision support for Kenyan clinicians: NEWS2 and qSOFA early-warning scores, rule-based red flags, an AI second opinion on a proposed diagnosis, and a chat for any clinical question.">
     <meta name="theme-color" content="#0b4f6c">
     <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/img/icon-192.png">
@@ -52,6 +52,17 @@
 </header>
 
 <div class="banner" id="banner" role="status" hidden></div>
+
+<nav class="modes" aria-label="Choose how to ask">
+    <div class="modes-inner">
+        <button type="button" class="mode" data-mode="case" aria-pressed="true">
+            <strong>Case form</strong><span>Observations, early-warning scores and a second opinion</span>
+        </button>
+        <button type="button" class="mode" data-mode="chat" aria-pressed="false">
+            <strong>Chat</strong><span>Describe the patient in your own words, no form needed</span>
+        </button>
+    </div>
+</nav>
 
 <main class="layout">
 
@@ -222,6 +233,36 @@
         </form>
     </section>
 
+    <!-- ── Chat: no form, for problems that don't need the observations ── -->
+    <section class="card chat-page" id="chat-page" aria-labelledby="chat-title" hidden>
+        <div class="card-head">
+            <div>
+                <h1 id="chat-title">Chat with DaktariAssist</h1>
+                <p class="muted">Describe the patient in your own words, with only the details that matter for this
+                    problem, or ask any clinical question. Do not enter names, ID numbers or other identifiers.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="free-new">New chat</button>
+        </div>
+        <div class="chat-body">
+            <div class="chat-suggest" id="free-suggest" role="group" aria-label="Example questions"></div>
+            <div class="chat-log chat-log-page" id="free-log" aria-live="polite"></div>
+            <form class="chat-compose" id="free-form" novalidate>
+                <label for="free-input" class="visually-hidden">Your message</label>
+                <textarea id="free-input" rows="3" maxlength="1500"
+                          placeholder="e.g. 34-year-old woman, painful red eye for two days with blurred vision. What should I consider?"></textarea>
+                <p class="field-error" id="free-error" role="alert"></p>
+                <div class="chat-compose-actions">
+                    <span class="muted small">Enter to send · Shift+Enter for a new line</span>
+                    <button type="submit" class="btn btn-primary" id="free-send">
+                        <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>Send
+                    </button>
+                </div>
+            </form>
+            <p class="muted small chat-note">Early-warning scores (NEWS2, qSOFA, MEOWS) are only calculated from the case
+                form. Answers come from an AI model and can be wrong; clinical judgement rests with you.</p>
+        </div>
+    </section>
+
     <!-- ── Results ───────────────────────────────────────────────── -->
     <section class="results" id="results" aria-labelledby="results-title" aria-live="polite" aria-busy="false">
         <h2 id="results-title" class="visually-hidden">Second opinion</h2>
@@ -235,6 +276,7 @@
                 <li><strong>Review.</strong> Early-warning scores, red flags, differentials and the tests worth doing.</li>
             </ol>
             <p class="muted small">Early-warning scores are calculated by fixed rules. The second opinion comes from an AI model and can be wrong.</p>
+            <p class="small chat-hint">Problem doesn't need these observations? <button type="button" class="link-btn" data-mode="chat">Use Chat instead</button> and describe it in your own words.</p>
         </div>
 
         <div class="card loading-state" id="state-loading" hidden>
