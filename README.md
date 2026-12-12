@@ -1,6 +1,6 @@
 # DaktariAssist — clinical second opinion
 
-[![Build](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml/badge.svg)](https://github.com/ray100-art/DaktariAssist/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F) ![LLM](https://img.shields.io/badge/LLM-GPT--OSS_120B_via_Groq-555)
+[![Build](https://github.com/briandungu/DaktariAssist/actions/workflows/build.yml/badge.svg)](https://github.com/briandungu/DaktariAssist/actions/workflows/build.yml) ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F) ![LLM](https://img.shields.io/badge/LLM-GPT--OSS_120B_via_Groq-555)
 
 DaktariAssist is decision support for doctors and clinical officers in Kenya. A clinician
 enters a patient's presentation, observations and proposed diagnosis. DaktariAssist answers
